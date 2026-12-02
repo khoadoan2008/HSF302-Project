@@ -5,6 +5,7 @@ import com.group7.evr.entity.User;
 import com.group7.evr.service.BookingService;
 import com.group7.evr.service.UserService;
 import com.group7.evr.repository.ContractRepository;
+import com.group7.evr.repository.VehicleConditionReportRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,6 +22,7 @@ public class BookingController {
     private final BookingService bookingService;
     private final UserService userService;
     private final ContractRepository contractRepository;
+    private final VehicleConditionReportRepository reportRepository;
 
     // 2c. Book vehicle
     @PostMapping("/bookings")
@@ -36,6 +38,12 @@ public class BookingController {
     @GetMapping("/bookings/{id}")
     public ResponseEntity<Booking> getBookingById(@PathVariable Integer id) {
         return ResponseEntity.ok(bookingService.getBookingById(id));
+    }
+
+    // Get active booked time slots for a vehicle
+    @GetMapping("/bookings/vehicle/{vehicleId}/booked-slots")
+    public ResponseEntity<List<Map<String, Object>>> getVehicleBookedSlots(@PathVariable Integer vehicleId) {
+        return ResponseEntity.ok(bookingService.getVehicleBookedSlots(vehicleId));
     }
 
     // 3a. Check-in
@@ -94,6 +102,8 @@ public class BookingController {
                 contractData.put("signedAt", contract.getSignedAt());
                 contractData.put("status", contract.getStatus() != null ? contract.getStatus().toString() : null);
                 response.put("contract", contractData);
+                response.put("handoverReports",
+                        reportRepository.findByContractContractIdOrderByReportTimeAsc(contract.getContractId()));
             });
         
         return ResponseEntity.ok(response);

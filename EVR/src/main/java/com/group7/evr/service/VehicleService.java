@@ -5,11 +5,14 @@ import com.group7.evr.enums.VehicleStatus;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
 public interface VehicleService {
     List<Vehicle> getAvailableVehicles(Integer stationId);
+
+    List<Vehicle> getAvailableVehicles(Integer stationId, LocalDateTime startTime, LocalDateTime endTime);
 
     Vehicle getVehicleById(Integer id);
 

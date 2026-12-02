@@ -65,59 +65,104 @@ public class StationStaffServiceImpl implements StationStaffService {
     public VehicleConditionReport createHandoverReport(Integer staffId, Integer contractId, Integer vehicleId,
                                                        BigDecimal battery, String damageDescription, MultipartFile[] photos,
                                                        String reportType) throws IOException {
-        User staff = userRepository.findById(staffId)
-                .orElseThrow(() -> new RuntimeException("Staff not found"));
-        Contract contract = contractRepository.findById(contractId)
-                .orElseThrow(() -> new RuntimeException("Contract not found"));
-        Vehicle vehicle = vehicleRepository.findById(vehicleId)
-                .orElseThrow(() -> new RuntimeException("Vehicle not found"));
+        if (battery == null || battery.compareTo(BigDecimal.ZERO) < 0 || battery.compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new IllegalArgumentException("Mức pin phải nằm trong khoảng từ 0 đến 100%");
+        }
+        if (reportType == null || reportType.trim().isEmpty()) {
+            throw new IllegalArgumentException("Loại biên bản bàn giao không được để trống");
+        }
 
-        // Validate staff's station
-        if (!vehicle.getStation().getStationId().equals(staff.getStation().getStationId())) {
-            throw new RuntimeException("Unauthorized station");
+        ReportType parsedReportType = switch (reportType.trim().toUpperCase()) {
+            case "PRE_RENTAL", "CHECK_IN" -> ReportType.PRE_RENTAL;
+            case "POST_RENTAL", "CHECK_OUT" -> ReportType.POST_RENTAL;
+            default -> throw new IllegalArgumentException("Loại biên bản không hợp lệ: " + reportType + " (chỉ hỗ trợ PRE_RENTAL hoặc POST_RENTAL)");
+        };
+
+        User staff = userRepository.findById(staffId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân viên"));
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hợp đồng #" + contractId));
+        Vehicle vehicle = vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy xe #" + vehicleId));
+
+        if (staff.getStation() == null || vehicle.getStation() == null
+                || !vehicle.getStation().getStationId().equals(staff.getStation().getStationId())) {
+            throw new IllegalStateException("Nhân viên không thuộc trạm quản lý xe này");
+        }
+
+        if (contract.getBooking() != null && contract.getBooking().getVehicle() != null
+                && !contract.getBooking().getVehicle().getVehicleId().equals(vehicleId)) {
+            throw new IllegalArgumentException("Xe bàn giao không khớp với xe trong hợp đồng");
         }
 
         VehicleConditionReport report = new VehicleConditionReport();
         report.setContract(contract);
         report.setVehicle(vehicle);
         report.setStaff(staff);
+        report.setReportTime(LocalDateTime.now());
         report.setBattery(battery);
         report.setDamageDescription(damageDescription);
         if (photos != null && photos.length > 0) {
             StringBuilder photoUrls = new StringBuilder();
-            for (int i = 0; i < photos.length; i++) {
-                if (photos[i] != null && !photos[i].isEmpty()) {
-                    String fileName = saveFile(photos[i]);
-                    if (i > 0) photoUrls.append(",");
+            for (MultipartFile photo : photos) {
+                if (photo != null && !photo.isEmpty()) {
+                    String fileName = saveFile(photo);
+                    if (photoUrls.length() > 0) photoUrls.append(",");
                     photoUrls.append(fileName);
                 }
             }
             report.setPhotos(photoUrls.toString());
         }
-        report.setReportType(ReportType.valueOf(reportType.toUpperCase())); // Convert string to enum
+        report.setReportType(parsedReportType);
+
+        vehicle.setBatteryLevel(battery);
+        vehicleRepository.save(vehicle);
+
         VehicleConditionReport savedReport = reportRepository.save(report);
-        logAudit(staff, "Created " + reportType + " report for contract " + contractId);
+        logAudit(staff, "Created " + parsedReportType + " report for contract " + contractId);
         return savedReport;
     }
 
     @Override
-    public Contract signContract(Integer staffId, Integer bookingId, String renterSignature, String staffSignature) {
-        User staff = userRepository.findById(staffId)
-                .orElseThrow(() -> new RuntimeException("Staff not found"));
-        Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
+    public List<VehicleConditionReport> getHandoverReportsByContract(Integer contractId) {
+        return reportRepository.findByContractContractIdOrderByReportTimeAsc(contractId);
+    }
 
-        // Validate staff's station
-        if (!booking.getStation().getStationId().equals(staff.getStation().getStationId())) {
-            throw new RuntimeException("Unauthorized station");
+    @Override
+    public Contract signContract(Integer staffId, Integer bookingId, String renterSignature, String staffSignature) {
+        if (renterSignature == null || renterSignature.trim().isEmpty()
+                || staffSignature == null || staffSignature.trim().isEmpty()) {
+            throw new IllegalArgumentException("Chữ ký khách hàng và chữ ký nhân viên không được để trống");
         }
 
-        Contract contract = new Contract();
+        User staff = userRepository.findById(staffId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân viên"));
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy booking #" + bookingId));
+
+        if (staff.getStation() == null || booking.getStation() == null
+                || !booking.getStation().getStationId().equals(staff.getStation().getStationId())) {
+            throw new IllegalStateException("Nhân viên không thuộc trạm của booking này");
+        }
+
+        if (BookingStatus.CANCELLED.equals(booking.getBookingStatus())
+                || BookingStatus.DENIED.equals(booking.getBookingStatus())) {
+            throw new IllegalStateException("Không thể ký hợp đồng cho booking đã hủy hoặc bị từ chối");
+        }
+
+        Contract contract = contractRepository.findByBookingBookingId(bookingId).orElseGet(Contract::new);
+        if (contract.getContractId() != null && ContractStatus.COMPLETED.equals(contract.getStatus())) {
+            throw new IllegalStateException("Hợp đồng đã hoàn tất, không thể ký lại");
+        }
+
         contract.setBooking(booking);
-        contract.setRenterSignature(renterSignature);
-        contract.setStaffSignature(staffSignature);
+        contract.setRenterSignature(renterSignature.trim());
+        contract.setStaffSignature(staffSignature.trim());
+        contract.setSignedAt(LocalDateTime.now());
+        contract.setStatus(ContractStatus.ACTIVE);
+
         Contract savedContract = contractRepository.save(contract);
-        logAudit(staff, "Signed contract for booking " + bookingId);
+        logAudit(staff, "Signed contract " + savedContract.getContractId() + " for booking " + bookingId);
         return savedContract;
     }
 
@@ -228,7 +273,13 @@ public class StationStaffServiceImpl implements StationStaffService {
     // ============ PRIVATE HELPER METHODS ============
 
     private String saveFile(MultipartFile file) throws IOException {
-        Path path = Paths.get(uploadDir + file.getOriginalFilename());
+        Path dirPath = Paths.get(uploadDir);
+        Files.createDirectories(dirPath);
+        String originalName = file.getOriginalFilename() != null
+                ? Paths.get(file.getOriginalFilename()).getFileName().toString()
+                : "photo.jpg";
+        String uniqueName = java.util.UUID.randomUUID() + "_" + originalName;
+        Path path = dirPath.resolve(uniqueName);
         Files.write(path, file.getBytes());
         return path.toString();
     }

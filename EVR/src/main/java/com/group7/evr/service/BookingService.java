@@ -38,4 +38,6 @@ public interface BookingService {
 
     Map<String, Object> settleBooking(Integer bookingId, User actor);
     Map<String, Object> getStaffContractsWithDetails(Integer staffId);
+
+    List<Map<String, Object>> getVehicleBookedSlots(Integer vehicleId);
 }

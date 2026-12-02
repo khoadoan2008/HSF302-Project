@@ -13,7 +13,33 @@ import SuccessMessage from '@components/common/SuccessMessage';
 
 import './CreateBookingPage.css';
 
-const PRICE_PER_DAY = 250000;
+const DEFAULT_PRICE_PER_DAY = 250000;
+const TURNOVER_BUFFER_MS = 30 * 60 * 1000;
+
+const formatLocalDateTimeInput = (dateInput) => {
+  if (!dateInput) return '';
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.valueOf())) return '';
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const hours = String(d.getHours()).padStart(2, '0');
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
+};
+
+const formatDisplayDateTime = (dateString) => {
+  if (!dateString) return '—';
+  const d = new Date(dateString);
+  if (Number.isNaN(d.valueOf())) return dateString;
+  return d.toLocaleString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
 
 const normalizeModelImage = (rawPath) => {
   if (!rawPath) {
@@ -93,11 +119,20 @@ const CreateBookingPage = () => {
   });
   const [vehicles, setVehicles] = useState([]);
   const [stations, setStations] = useState([]);
+  const [bookedSlots, setBookedSlots] = useState([]);
+  const [vehicleResetWarning, setVehicleResetWarning] = useState('');
   const [loadingVehicles, setLoadingVehicles] = useState(false);
   const [loading, setLoading] = useState(false);
   const [initialLoading, setInitialLoading] = useState(true);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
+
+  const hasValidTimeRange = useMemo(() => {
+    if (!formData.startTime || !formData.endTime) return false;
+    const start = new Date(formData.startTime);
+    const end = new Date(formData.endTime);
+    return !Number.isNaN(start.valueOf()) && !Number.isNaN(end.valueOf()) && end > start;
+  }, [formData.startTime, formData.endTime]);
 
   useEffect(() => {
     const fetchStations = async () => {
@@ -124,24 +159,38 @@ const CreateBookingPage = () => {
 
       setLoadingVehicles(true);
       try {
-        const vehiclesData = await vehicleService.getAvailableVehicles(Number(formData.stationId));
+        const vehiclesData = await vehicleService.getAvailableVehicles(
+          Number(formData.stationId),
+          hasValidTimeRange ? formData.startTime : null,
+          hasValidTimeRange ? formData.endTime : null
+        );
         const vehiclesList = Array.isArray(vehiclesData) ? vehiclesData : [];
         setVehicles(vehiclesList);
 
         // Reset vehicle selection if current vehicle is not in the new list
+        let wasResetByConflict = false;
         setFormData((prev) => {
           if (prev.vehicleId) {
             const vehicleExists = vehiclesList.some(
               (v) => v.vehicleId === Number(prev.vehicleId)
             );
             if (!vehicleExists) {
+              wasResetByConflict = true;
               return { ...prev, vehicleId: '' };
             }
           }
           return prev;
         });
+
+        if (wasResetByConflict && hasValidTimeRange) {
+          setVehicleResetWarning(
+            'Xe bạn vừa chọn đã có lịch đặt trùng (hoặc chưa đủ 30 phút đệm bàn giao/sạc pin) trong khung giờ này. Vui lòng chọn xe khác hoặc đổi thời gian.'
+          );
+        } else {
+          setVehicleResetWarning('');
+        }
       } catch (err) {
-        setError('Không thể tải danh sách xe có sẵn.');
+        setError(err.response?.data?.message || 'Không thể tải danh sách xe có sẵn.');
         setVehicles([]);
         setFormData((prev) => ({ ...prev, vehicleId: '' }));
       } finally {
@@ -150,27 +199,71 @@ const CreateBookingPage = () => {
     };
 
     fetchVehicles();
-  }, [formData.stationId]);
+  }, [formData.stationId, formData.startTime, formData.endTime, hasValidTimeRange]);
+
+  useEffect(() => {
+    if (!formData.vehicleId) {
+      setBookedSlots([]);
+      return;
+    }
+    let mounted = true;
+    bookingService
+      .getVehicleBookedSlots(Number(formData.vehicleId))
+      .then((slots) => {
+        if (mounted) {
+          setBookedSlots(Array.isArray(slots) ? slots : []);
+        }
+      })
+      .catch(() => {
+        if (mounted) setBookedSlots([]);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [formData.vehicleId]);
 
   const selectedVehicle = useMemo(
     () => vehicles.find((vehicle) => vehicle.vehicleId === Number(formData.vehicleId)),
     [vehicles, formData.vehicleId]
   );
 
+  const dailyRate = useMemo(
+    () => Number(selectedVehicle?.model?.basePrice) || DEFAULT_PRICE_PER_DAY,
+    [selectedVehicle]
+  );
+
+  const conflictingSlot = useMemo(() => {
+    if (!formData.startTime || !formData.endTime || bookedSlots.length === 0) return null;
+    const newStart = new Date(formData.startTime).getTime();
+    const newEnd = new Date(formData.endTime).getTime();
+    if (Number.isNaN(newStart) || Number.isNaN(newEnd) || newEnd <= newStart) return null;
+
+    return (
+      bookedSlots.find((slot) => {
+        const slotStart = new Date(slot.startTime).getTime();
+        const slotEnd = new Date(slot.endTime).getTime();
+        return newStart - TURNOVER_BUFFER_MS < slotEnd && newEnd + TURNOVER_BUFFER_MS > slotStart;
+      }) || null
+    );
+  }, [formData.startTime, formData.endTime, bookedSlots]);
+
   const rentalSummary = useMemo(() => {
     if (!formData.startTime || !formData.endTime) {
-      return { duration: 0, total: 0 };
+      return { duration: 0, exactDays: 0, remainingHours: 0, total: 0 };
     }
     const start = new Date(formData.startTime);
     const end = new Date(formData.endTime);
     if (Number.isNaN(start.valueOf()) || Number.isNaN(end.valueOf()) || end <= start) {
-      return { duration: 0, total: 0 };
+      return { duration: 0, exactDays: 0, remainingHours: 0, total: 0 };
     }
     const milliseconds = end.getTime() - start.getTime();
-    const duration = Math.ceil(milliseconds / (1000 * 60 * 60 * 24));
-    const total = duration * PRICE_PER_DAY;
-    return { duration, total };
-  }, [formData.startTime, formData.endTime]);
+    const totalMinutes = milliseconds / (1000 * 60);
+    const duration = Math.max(1, Math.ceil(totalMinutes / 1440));
+    const exactDays = Math.floor(milliseconds / (1000 * 60 * 60 * 24));
+    const remainingHours = Math.floor((milliseconds % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    const total = duration * dailyRate;
+    return { duration, exactDays, remainingHours, total };
+  }, [formData.startTime, formData.endTime, dailyRate]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
@@ -291,7 +384,6 @@ const CreateBookingPage = () => {
                   <FormInput
                     label="Thời gian nhận xe"
                     name="startTime"
-                    type="date"
                     type="datetime-local"
                     value={formData.startTime}
                     onChange={handleChange}
@@ -299,7 +391,7 @@ const CreateBookingPage = () => {
                     rules={{
                       required: true,
                       date: {
-                        min: new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 16),
+                        min: formatLocalDateTimeInput(new Date(Date.now() + 60 * 60 * 1000)),
                       },
                     }}
                     helperText="Chọn thời điểm nhận xe sớm hơn ít nhất 1 giờ so với hiện tại."
@@ -325,12 +417,34 @@ const CreateBookingPage = () => {
                         return true;
                       },
                     }}
-                    helperText="Thời gian trả xe càng sớm, chi phí càng thấp. Bạn luôn có thể điều chỉnh sau."
+                    helperText={
+                      hasValidTimeRange
+                        ? 'Danh sách xe đã được tự động lọc khả dụng theo khung giờ này.'
+                        : 'Thời gian trả xe càng sớm, chi phí càng thấp. Bạn luôn có thể điều chỉnh sau.'
+                    }
                   />
                 </div>
 
+                {vehicleResetWarning && (
+                  <div className="alert alert-warning my-2" role="alert">
+                    {vehicleResetWarning}
+                  </div>
+                )}
+
+                {conflictingSlot && (
+                  <div className="alert alert-danger my-2" role="alert">
+                    <strong>Khung giờ bị trùng lịch (kèm 30 phút đệm bàn giao/sạc):</strong>{' '}
+                    {formatDisplayDateTime(conflictingSlot.startTime)} – {formatDisplayDateTime(conflictingSlot.endTime)}.
+                    Vui lòng chọn thời gian khác hoặc đổi xe.
+                  </div>
+                )}
+
                 <div className="booking-create__actions">
-                  <button type="submit" className="btn btn-primary" disabled={loading}>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={loading || Boolean(conflictingSlot)}
+                  >
                     {loading ? <LoadingSpinner size="sm" /> : 'Đặt xe ngay'}
                   </button>
                   <button type="button" className="btn btn-link" onClick={() => navigate(-1)}>
@@ -345,7 +459,9 @@ const CreateBookingPage = () => {
                   <div className="booking-create__summary-price">
                     <strong>{rentalSummary.total.toLocaleString('vi-VN')} ₫</strong>
                     {rentalSummary.duration > 0 && (
-                      <span>{rentalSummary.duration} ngày x {PRICE_PER_DAY.toLocaleString('vi-VN')} ₫</span>
+                      <span>
+                        {rentalSummary.duration} ngày ({rentalSummary.exactDays} ngày {rentalSummary.remainingHours} giờ) × {dailyRate.toLocaleString('vi-VN')} ₫
+                      </span>
                     )}
                   </div>
                   {rentalSummary.duration === 0 && (
@@ -400,7 +516,23 @@ const CreateBookingPage = () => {
                           </div>
                         )}
                       </div>
-                      <small>Giá có thể thay đổi tuỳ thời điểm hoặc chương trình ưu đãi.</small>
+                      <small>Giá thuê mẫu xe: {dailyRate.toLocaleString('vi-VN')} ₫/ngày.</small>
+                      <div className="booking-create__booked-slots" style={{ marginTop: '12px' }}>
+                        <strong>Lịch đã đặt của xe này:</strong>
+                        {bookedSlots.length === 0 ? (
+                          <p style={{ margin: '4px 0 0', fontSize: '0.875rem', opacity: 0.8 }}>
+                            Chưa có lịch đặt trùng trong thời gian tới.
+                          </p>
+                        ) : (
+                          <ul style={{ margin: '6px 0 0', paddingLeft: '18px', fontSize: '0.875rem' }}>
+                            {bookedSlots.map((slot) => (
+                              <li key={slot.bookingId}>
+                                {formatDisplayDateTime(slot.startTime)} – {formatDisplayDateTime(slot.endTime)}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
                     </>
                   ) : (
                     <div className="booking-create__vehicle-empty">

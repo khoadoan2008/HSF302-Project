@@ -3,11 +3,13 @@ package com.group7.evr.controllers;
 import com.group7.evr.entity.Vehicle;
 import com.group7.evr.service.VehicleService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -18,7 +20,13 @@ public class VehicleController {
     private final VehicleService vehicleService;
 
     @GetMapping("/vehicles/available")
-    public ResponseEntity<List<Vehicle>> getAvailableVehicles(@RequestParam Integer stationId) {
+    public ResponseEntity<List<Vehicle>> getAvailableVehicles(
+            @RequestParam Integer stationId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startTime,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endTime) {
+        if (startTime != null && endTime != null) {
+            return ResponseEntity.ok(vehicleService.getAvailableVehicles(stationId, startTime, endTime));
+        }
         return ResponseEntity.ok(vehicleService.getAvailableVehicles(stationId));
     }
 

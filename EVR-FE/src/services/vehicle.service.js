@@ -2,10 +2,13 @@ import apiClient from './api/axios';
 import { ENDPOINTS } from './api/endpoints';
 
 export const vehicleService = {
-  getAvailableVehicles: async (stationId) => {
-    return apiClient.get(ENDPOINTS.GET_AVAILABLE_VEHICLES, {
-      params: { stationId },
-    });
+  getAvailableVehicles: async (stationId, startTime = null, endTime = null) => {
+    const params = { stationId };
+    if (startTime && endTime) {
+      params.startTime = startTime;
+      params.endTime = endTime;
+    }
+    return apiClient.get(ENDPOINTS.GET_AVAILABLE_VEHICLES, { params });
   },
 
   getVehicle: async (id) => {

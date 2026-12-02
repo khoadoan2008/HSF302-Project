@@ -39,6 +39,7 @@ export const ENDPOINTS = {
   DENY_BOOKING: (id) => `/bookings/${id}/deny`,
   SETTLE_BOOKING: (id) => `/bookings/${id}/settlement`,
   RETURN_INSPECTION: (id) => `/bookings/${id}/return-inspection`,
+  GET_VEHICLE_BOOKED_SLOTS: (vehicleId) => `/bookings/vehicle/${vehicleId}/booked-slots`,
   
   // Analytics
   GET_USER_ANALYTICS: '/analytics/user',
@@ -75,6 +76,8 @@ export const ENDPOINTS = {
   
   // Station Staff
   CREATE_HANDOVER: '/staff/handover',
+  GET_CONTRACT_HANDOVERS: (contractId) => `/staff/handover/contract/${contractId}`,
+  SIGN_CONTRACT: '/staff/contracts/sign',
   CREATE_MAINTENANCE: '/staff/maintenance',
   UPDATE_MAINTENANCE: (id) => `/staff/maintenance/${id}`,
   LIST_MAINTENANCE: '/staff/maintenance',

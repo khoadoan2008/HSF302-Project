@@ -19,7 +19,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.time.LocalTime;
+import java.time.Duration;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -27,6 +29,13 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Slf4j
 public class BookingServiceImpl implements BookingService {
+    public static final long TURNOVER_BUFFER_MINUTES = 30L;
+    private static final DateTimeFormatter SLOT_FORMATTER =
+            DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+    private static final Set<BookingStatus> ACTIVE_STATUSES =
+            Set.of(BookingStatus.PENDING, BookingStatus.CONFIRMED);
+    private static final BigDecimal DEFAULT_BASE_PRICE = new BigDecimal("250000");
+
     private final BookingRepository bookingRepository;
     private final VehicleRepository vehicleRepository;
     private final UserService userService;
@@ -34,47 +43,79 @@ public class BookingServiceImpl implements BookingService {
     private final EmailService emailService;
     private final ContractRepository contractRepository;
 
+    private String buildConflictMessage(List<Booking> conflicts) {
+        if (conflicts == null || conflicts.isEmpty()) {
+            return "Xe đã có lịch đặt trong khoảng thời gian này.";
+        }
+        Booking first = conflicts.get(0);
+        String start = first.getStartTime() != null ? first.getStartTime().format(SLOT_FORMATTER) : "N/A";
+        String end = first.getEndTime() != null ? first.getEndTime().format(SLOT_FORMATTER) : "N/A";
+        return String.format(
+                "Xe đã có lịch đặt trùng (bao gồm %d phút đệm bàn giao/sạc pin) với khung giờ %s - %s. Vui lòng chọn khung giờ khác.",
+                TURNOVER_BUFFER_MINUTES, start, end
+        );
+    }
+
+    private BigDecimal calculateRentalPrice(Vehicle vehicle, LocalDateTime start, LocalDateTime end) {
+        BigDecimal basePrice = Optional.ofNullable(vehicle.getModel())
+                .map(com.group7.evr.entity.Model::getBasePrice)
+                .filter(price -> price.compareTo(BigDecimal.ZERO) > 0)
+                .orElse(DEFAULT_BASE_PRICE);
+
+        long minutes = Duration.between(start, end).toMinutes();
+        long days = (long) Math.ceil(minutes / 1440.0);
+        days = Math.max(days, 1L);
+        return basePrice.multiply(BigDecimal.valueOf(days));
+    }
+
     @Override
     public Booking createBooking(Booking booking, User user) {
-        Vehicle vehicle = vehicleRepository.findById(booking.getVehicle().getVehicleId()).orElseThrow();
+        if (booking.getStartTime() == null || booking.getEndTime() == null) {
+            throw new IllegalArgumentException("Thời gian nhận xe và trả xe không được để trống");
+        }
+        if (!booking.getStartTime().isBefore(booking.getEndTime())) {
+            throw new IllegalArgumentException("Thời gian nhận xe phải trước thời gian trả xe");
+        }
+        if (booking.getStartTime().isBefore(LocalDateTime.now().minusMinutes(5))) {
+            throw new IllegalArgumentException("Thời gian nhận xe không được nằm trong quá khứ");
+        }
+        if (booking.getVehicle() == null || booking.getVehicle().getVehicleId() == null) {
+            throw new IllegalArgumentException("Vui lòng chọn xe cần đặt");
+        }
+
+        Vehicle vehicle = vehicleRepository.findById(booking.getVehicle().getVehicleId())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy xe"));
         Station vehicleStation = vehicle.getStation();
         Station requestStation = booking.getStation();
         if (vehicleStation == null && (requestStation == null || requestStation.getStationId() == null)) {
-            throw new RuntimeException("Vehicle is not assigned to any station");
+            throw new IllegalArgumentException("Xe chưa được gán cho trạm nào");
         }
         if (vehicleStation != null && requestStation != null
                 && requestStation.getStationId() != null
                 && !vehicleStation.getStationId().equals(requestStation.getStationId())) {
-            throw new RuntimeException("Vehicle does not belong to the selected station");
+            throw new IllegalArgumentException("Xe không thuộc trạm đã chọn");
         }
         Station resolvedStation = vehicleStation != null ? vehicleStation : requestStation;
         booking.setStation(resolvedStation);
+        booking.setVehicle(vehicle);
 
-        // Enhanced validation
         if (VehicleStatus.MAINTENANCE.equals(vehicle.getStatus())) {
-            throw new RuntimeException("Xe hiện đang trong quá trình bảo trì");
+            throw new IllegalStateException("Xe hiện đang trong quá trình bảo trì");
         }
 
-        // Check for time conflicts
-        boolean isConflict = bookingRepository.existsConflict(
+        List<Booking> conflicts = bookingRepository.findConflictingBookings(
                 vehicle.getVehicleId(),
-                booking.getStartTime(),
-                booking.getEndTime()
+                booking.getStartTime().minusMinutes(TURNOVER_BUFFER_MINUTES),
+                booking.getEndTime().plusMinutes(TURNOVER_BUFFER_MINUTES),
+                ACTIVE_STATUSES
         );
 
-        if (isConflict) {
-            throw new RuntimeException("Xe đã có lịch đặt trong khoảng thời gian này");
+        if (!conflicts.isEmpty()) {
+            throw new IllegalStateException(buildConflictMessage(conflicts));
         }
 
-        // Validate booking dates
-        if (booking.getStartTime() != null && booking.getEndTime() != null) {
-            if (booking.getStartTime().after(booking.getEndTime())) {
-                throw new RuntimeException("Start time cannot be after end time");
-            }
-        }
-
-        vehicleRepository.save(vehicle);
         booking.setUser(user);
+        booking.setTotalPrice(calculateRentalPrice(vehicle, booking.getStartTime(), booking.getEndTime()));
         Integer stationId = booking.getStation() != null ? booking.getStation().getStationId() : null;
         if (stationId != null) {
             booking.setStaff(userService.getPrimaryStaffForStation(stationId));
@@ -101,14 +142,16 @@ public class BookingServiceImpl implements BookingService {
 
         List<Booking> filteredBookings = allBookings.stream()
                 .filter(booking -> statusEnum == null || booking.getBookingStatus() == statusEnum)
-                .filter(booking -> fromDate == null || booking.getStartTime().toString().compareTo(fromDate) >= 0)
-                .filter(booking -> toDate == null || booking.getStartTime().toString().compareTo(toDate) <= 0)
+                .filter(booking -> fromDate == null || (booking.getStartTime() != null && booking.getStartTime().toLocalDate().toString().compareTo(fromDate) >= 0))
+                .filter(booking -> toDate == null || (booking.getStartTime() != null && booking.getStartTime().toLocalDate().toString().compareTo(toDate) <= 0))
                 .toList();
 
         // Apply pagination
         int start = page * size;
         int end = Math.min(start + size, filteredBookings.size());
-        List<Booking> paginatedBookings = filteredBookings.subList(start, end);
+        List<Booking> paginatedBookings = start >= filteredBookings.size()
+                ? Collections.emptyList()
+                : filteredBookings.subList(start, end);
 
         Map<String, Object> response = new HashMap<>();
         response.put("bookings", paginatedBookings);
@@ -120,16 +163,21 @@ public class BookingServiceImpl implements BookingService {
         return response;
     }
 
-    private boolean hasTimeConflict(Booking newBooking) {
-        List<Booking> existingBookings = bookingRepository.findByVehicleVehicleId(newBooking.getVehicle().getVehicleId());
+    @Override
+    public List<Map<String, Object>> getVehicleBookedSlots(Integer vehicleId) {
+        List<Booking> bookings = bookingRepository
+                .findByVehicleVehicleIdAndBookingStatusInOrderByStartTimeAsc(vehicleId, ACTIVE_STATUSES);
 
-        return existingBookings.stream()
-                .filter(booking -> !BookingStatus.CANCELLED.equals(booking.getBookingStatus()) && !BookingStatus.COMPLETED.equals(booking.getBookingStatus()))
-                .anyMatch(booking -> {
-                    // Simple time overlap check
-                    return (newBooking.getStartTime().before(booking.getEndTime()) &&
-                            newBooking.getEndTime().after(booking.getStartTime()));
-                });
+        return bookings.stream()
+                .map(b -> {
+                    Map<String, Object> slot = new HashMap<>();
+                    slot.put("bookingId", b.getBookingId());
+                    slot.put("startTime", b.getStartTime());
+                    slot.put("endTime", b.getEndTime());
+                    slot.put("status", b.getBookingStatus() != null ? b.getBookingStatus().name() : null);
+                    return slot;
+                })
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -182,6 +230,10 @@ public class BookingServiceImpl implements BookingService {
         }
 
         vehicleRepository.save(vehicle);
+        contractRepository.findByBookingBookingId(bookingId).ifPresent(contract -> {
+            contract.setStatus(com.group7.evr.enums.ContractStatus.COMPLETED);
+            contractRepository.save(contract);
+        });
         Station station = booking.getStation();
         if (station != null) {
             Integer availableSlots = station.getAvailableSlots();
@@ -264,10 +316,10 @@ public class BookingServiceImpl implements BookingService {
 
         // Peak/Off-peak analysis
         Map<String, Long> peakHours = bookings.stream()
+                .filter(booking -> booking.getStartTime() != null)
                 .collect(Collectors.groupingBy(
                         booking -> {
-                            LocalTime startTime = booking.getStartTime().toLocalDate().atStartOfDay().toLocalTime();
-                            int hour = startTime.getHour();
+                            int hour = booking.getStartTime().getHour();
                             return (hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19) ? "Peak" : "Off-Peak";
                         },
                         Collectors.counting()
@@ -296,32 +348,48 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     public Booking modifyBooking(Integer bookingId, Booking updates, User actor) {
-        Booking booking = bookingRepository.findById(bookingId).orElseThrow();
+        Booking booking = bookingRepository.findById(bookingId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy booking"));
         if (BookingStatus.COMPLETED.equals(booking.getBookingStatus()) || BookingStatus.CANCELLED.equals(booking.getBookingStatus())) {
-            throw new RuntimeException("Booking cannot be modified in current status");
+            throw new IllegalStateException("Không thể chỉnh sửa booking ở trạng thái hiện tại");
         }
-        if (updates.getStartTime() != null) booking.setStartTime(updates.getStartTime());
-        if (updates.getEndTime() != null) booking.setEndTime(updates.getEndTime());
+
+        LocalDateTime newStart = updates.getStartTime() != null ? updates.getStartTime() : booking.getStartTime();
+        LocalDateTime newEnd = updates.getEndTime() != null ? updates.getEndTime() : booking.getEndTime();
+
+        if (newStart == null || newEnd == null) {
+            throw new IllegalArgumentException("Thời gian nhận xe và trả xe không được để trống");
+        }
+        if (!newStart.isBefore(newEnd)) {
+            throw new IllegalArgumentException("Thời gian nhận xe phải trước thời gian trả xe");
+        }
+
+        Vehicle targetVehicle = booking.getVehicle();
         if (updates.getVehicle() != null && updates.getVehicle().getVehicleId() != null
                 && !updates.getVehicle().getVehicleId().equals(booking.getVehicle().getVehicleId())) {
-            Vehicle next = vehicleRepository.findById(updates.getVehicle().getVehicleId()).orElseThrow();
-
-            // Check maintenance only
-            if (VehicleStatus.MAINTENANCE.equals(next.getStatus())) {
-                throw new RuntimeException("Vehicle is under maintenance");
-            }
-
-            // Check booking conflict
-            boolean conflict = bookingRepository.existsConflict(
-                    next.getVehicleId(),
-                    booking.getStartTime(),
-                    booking.getEndTime()
-            );
-            if (conflict) {
-                throw new RuntimeException("Vehicle already booked in this time");
-            }
-            booking.setVehicle(next);
+            targetVehicle = vehicleRepository.findById(updates.getVehicle().getVehicleId())
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy xe"));
         }
+
+        if (VehicleStatus.MAINTENANCE.equals(targetVehicle.getStatus())) {
+            throw new IllegalStateException("Xe hiện đang trong quá trình bảo trì");
+        }
+
+        List<Booking> conflicts = bookingRepository.findConflictingBookingsExcludingBooking(
+                targetVehicle.getVehicleId(),
+                bookingId,
+                newStart.minusMinutes(TURNOVER_BUFFER_MINUTES),
+                newEnd.plusMinutes(TURNOVER_BUFFER_MINUTES),
+                ACTIVE_STATUSES
+        );
+        if (!conflicts.isEmpty()) {
+            throw new IllegalStateException(buildConflictMessage(conflicts));
+        }
+
+        booking.setStartTime(newStart);
+        booking.setEndTime(newEnd);
+        booking.setVehicle(targetVehicle);
+        booking.setTotalPrice(calculateRentalPrice(targetVehicle, newStart, newEnd));
         userService.logAudit(actor, "Modified booking " + bookingId);
         return bookingRepository.save(booking);
     }

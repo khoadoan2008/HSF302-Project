@@ -10,7 +10,20 @@ import SuccessMessage from '@components/common/SuccessMessage';
 
 import './ModifyBookingPage.css';
 
-const PRICE_PER_DAY = 250000;
+const DEFAULT_PRICE_PER_DAY = 250000;
+const TURNOVER_BUFFER_MS = 30 * 60 * 1000;
+
+const formatLocalDateTimeInput = (dateInput) => {
+  if (!dateInput) return '';
+  const d = dateInput instanceof Date ? dateInput : new Date(dateInput);
+  if (Number.isNaN(d.valueOf())) return '';
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  const hours = String(d.getHours()).padStart(2, '0');
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  return `${year}-${month}-${day}T${hours}:${minutes}`;
+};
 
 const normalizeModelImage = (rawPath) => {
   if (!rawPath) {
@@ -87,7 +100,9 @@ const ModifyBookingPage = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const [booking, setBooking] = useState(null);
+  const [bookedSlots, setBookedSlots] = useState([]);
   const [formData, setFormData] = useState({
+    startTime: '',
     endTime: '',
   });
   const [loading, setLoading] = useState(true);
@@ -102,7 +117,8 @@ const ModifyBookingPage = () => {
         setBooking(data);
         if (data) {
           setFormData({
-            endTime: data.endTime ? new Date(data.endTime).toISOString().slice(0, 16) : '',
+            startTime: formatLocalDateTimeInput(data.startTime),
+            endTime: formatLocalDateTimeInput(data.endTime),
           });
         }
       } catch (err) {
@@ -115,20 +131,60 @@ const ModifyBookingPage = () => {
     fetchBooking();
   }, [id]);
 
+  const dailyRate = useMemo(
+    () => Number(booking?.vehicle?.model?.basePrice) || DEFAULT_PRICE_PER_DAY,
+    [booking]
+  );
+
+  useEffect(() => {
+    if (!booking?.vehicle?.vehicleId) return;
+    let mounted = true;
+    bookingService
+      .getVehicleBookedSlots(booking.vehicle.vehicleId)
+      .then((allSlots) => {
+        if (mounted && Array.isArray(allSlots)) {
+          setBookedSlots(allSlots.filter((s) => s.bookingId !== booking.bookingId));
+        }
+      })
+      .catch(() => {
+        if (mounted) setBookedSlots([]);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [booking?.vehicle?.vehicleId, booking?.bookingId]);
+
+  const conflictingSlot = useMemo(() => {
+    const effectiveStart = formData.startTime || booking?.startTime;
+    if (!effectiveStart || !formData.endTime || bookedSlots.length === 0) return null;
+    const newStart = new Date(effectiveStart).getTime();
+    const newEnd = new Date(formData.endTime).getTime();
+    if (Number.isNaN(newStart) || Number.isNaN(newEnd) || newEnd <= newStart) return null;
+
+    return (
+      bookedSlots.find((slot) => {
+        const slotStart = new Date(slot.startTime).getTime();
+        const slotEnd = new Date(slot.endTime).getTime();
+        return newStart - TURNOVER_BUFFER_MS < slotEnd && newEnd + TURNOVER_BUFFER_MS > slotStart;
+      }) || null
+    );
+  }, [formData.startTime, booking?.startTime, formData.endTime, bookedSlots]);
+
   const rentalSummary = useMemo(() => {
-    if (!booking?.startTime || !formData.endTime) {
+    const effectiveStart = formData.startTime || booking?.startTime;
+    if (!effectiveStart || !formData.endTime) {
       return { duration: 0, total: 0 };
     }
-    const start = new Date(booking.startTime);
+    const start = new Date(effectiveStart);
     const end = new Date(formData.endTime);
     if (Number.isNaN(start.valueOf()) || Number.isNaN(end.valueOf()) || end <= start) {
       return { duration: 0, total: 0 };
     }
     const milliseconds = end.getTime() - start.getTime();
-    const duration = Math.ceil(milliseconds / (1000 * 60 * 60 * 24));
-    const total = duration * PRICE_PER_DAY;
+    const duration = Math.max(1, Math.ceil(milliseconds / (1000 * 60 * 60 * 24)));
+    const total = duration * dailyRate;
     return { duration, total };
-  }, [booking?.startTime, formData.endTime]);
+  }, [formData.startTime, booking?.startTime, formData.endTime, dailyRate]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -141,10 +197,17 @@ const ModifyBookingPage = () => {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+
+    if (!formData.startTime || !formData.endTime || new Date(formData.endTime) <= new Date(formData.startTime)) {
+      setError('Thời gian trả xe phải sau thời gian nhận xe.');
+      return;
+    }
+
     setSaving(true);
 
     try {
       const updates = {
+        startTime: formData.startTime,
         endTime: formData.endTime,
         totalPrice: rentalSummary.total,
       };
@@ -271,8 +334,24 @@ const ModifyBookingPage = () => {
             </section>
 
             <section className="modify-booking__form-section">
-              <h2>Chỉnh sửa thời gian trả xe</h2>
+              <h2>Chỉnh sửa thời gian thuê xe</h2>
               <form className="modify-booking__form" onSubmit={handleSubmit}>
+                <div className="modify-booking__form-group">
+                  <FormInput
+                    label="Thời gian nhận xe"
+                    name="startTime"
+                    type="datetime-local"
+                    value={formData.startTime}
+                    onChange={handleChange}
+                    disabled={booking.bookingStatus !== 'PENDING'}
+                    required
+                    helperText={
+                      booking.bookingStatus === 'PENDING'
+                        ? 'Bạn có thể điều chỉnh thời gian nhận xe khi đơn đang chờ duyệt.'
+                        : 'Chỉ có thể thay đổi thời gian nhận xe khi đơn đang ở trạng thái PENDING.'
+                    }
+                  />
+                </div>
                 <div className="modify-booking__form-group">
                   <FormInput
                     label="Thời gian trả xe mới"
@@ -284,8 +363,9 @@ const ModifyBookingPage = () => {
                     rules={{
                       required: true,
                       custom: (value) => {
-                        if (booking.startTime && value) {
-                          const start = new Date(booking.startTime);
+                        const effectiveStart = formData.startTime || booking.startTime;
+                        if (effectiveStart && value) {
+                          const start = new Date(effectiveStart);
                           const end = new Date(value);
                           if (end <= start) {
                             return 'Thời gian trả xe phải sau thời gian nhận.';
@@ -294,12 +374,24 @@ const ModifyBookingPage = () => {
                         return true;
                       },
                     }}
-                    helperText="Chọn thời gian trả xe mới. Chi phí sẽ được tính toán tự động."
+                    helperText="Chọn thời gian trả xe mới. Hệ thống sẽ tự kiểm tra trùng lịch và tính lại chi phí."
                   />
                 </div>
 
+                {conflictingSlot && (
+                  <div className="alert alert-danger my-2" role="alert">
+                    <strong>Thời gian trùng với lịch đặt khác (kèm 30 phút đệm bàn giao/sạc):</strong>{' '}
+                    {formatDate(conflictingSlot.startTime)} – {formatDate(conflictingSlot.endTime)}.
+                    Vui lòng điều chỉnh lại thời gian.
+                  </div>
+                )}
+
                 <div className="modify-booking__actions">
-                  <button type="submit" className="btn btn-primary" disabled={saving}>
+                  <button
+                    type="submit"
+                    className="btn btn-primary"
+                    disabled={saving || Boolean(conflictingSlot)}
+                  >
                     {saving ? <LoadingSpinner size="sm" /> : 'Cập nhật booking'}
                   </button>
                   <button
@@ -320,7 +412,7 @@ const ModifyBookingPage = () => {
               <div className="modify-booking__summary-price">
                 <strong>{rentalSummary.total.toLocaleString('vi-VN')} ₫</strong>
                 {rentalSummary.duration > 0 && (
-                  <span>{rentalSummary.duration} ngày x {PRICE_PER_DAY.toLocaleString('vi-VN')} ₫</span>
+                  <span>{rentalSummary.duration} ngày x {dailyRate.toLocaleString('vi-VN')} ₫</span>
                 )}
               </div>
               {rentalSummary.duration === 0 && (
@@ -340,6 +432,21 @@ const ModifyBookingPage = () => {
                     <span className="modify-booking__summary-same">Không thay đổi</span>
                   )}
                 </div>
+              )}
+            </div>
+
+            <div className="modify-booking__summary-card">
+              <h3>Lịch đặt khác của xe này</h3>
+              {bookedSlots.length === 0 ? (
+                <p className="modify-booking__summary-hint">Chưa có lịch đặt nào khác cho xe này.</p>
+              ) : (
+                <ul className="modify-booking__notes">
+                  {bookedSlots.map((slot) => (
+                    <li key={slot.bookingId}>
+                      {formatDate(slot.startTime)} – {formatDate(slot.endTime)} ({slot.status})
+                    </li>
+                  ))}
+                </ul>
               )}
             </div>
 

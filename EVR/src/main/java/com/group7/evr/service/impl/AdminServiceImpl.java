@@ -108,17 +108,10 @@ public class AdminServiceImpl implements AdminService {
             allBookings = bookingRepository.findByBookingStatus(BookingStatus.COMPLETED);
         }
 
-        // Filter by date range in Java code to avoid JPA parameter binding issues
-        // Convert java.sql.Date to LocalDateTime for comparison
         List<Booking> bookings = allBookings.stream()
                 .filter(b -> {
-                    java.sql.Date startTimeDate = b.getStartTime();
-                    if (startTimeDate == null) return false;
-                    // Convert java.sql.Date to LocalDateTime via java.util.Date
-                    java.util.Date utilDate = new java.util.Date(startTimeDate.getTime());
-                    LocalDateTime startTime = utilDate.toInstant()
-                            .atZone(java.time.ZoneId.systemDefault())
-                            .toLocalDateTime();
+                    LocalDateTime startTime = b.getStartTime();
+                    if (startTime == null) return false;
                     return !startTime.isBefore(from) && !startTime.isAfter(to);
                 })
                 .collect(java.util.stream.Collectors.toList());
@@ -148,17 +141,10 @@ public class AdminServiceImpl implements AdminService {
                                 completedStatuses
                         );
 
-                        // Filter by date range in Java code
-                        // Convert java.sql.Date to LocalDateTime for comparison
                         List<Booking> stationBookings = allStationBookings.stream()
                                 .filter(b -> {
-                                    java.sql.Date startTimeDate = b.getStartTime();
-                                    if (startTimeDate == null) return false;
-                                    // Convert java.sql.Date to LocalDateTime via java.util.Date
-                                    java.util.Date utilDate = new java.util.Date(startTimeDate.getTime());
-                                    LocalDateTime startTime = utilDate.toInstant()
-                                            .atZone(java.time.ZoneId.systemDefault())
-                                            .toLocalDateTime();
+                                    LocalDateTime startTime = b.getStartTime();
+                                    if (startTime == null) return false;
                                     return !startTime.isBefore(from) && !startTime.isAfter(to);
                                 })
                                 .collect(java.util.stream.Collectors.toList());
@@ -207,8 +193,9 @@ public class AdminServiceImpl implements AdminService {
         List<Booking> bookings = bookingRepository.findByStationStationId(stationId);
 
         Map<String, Long> hourlyDistribution = bookings.stream()
+                .filter(booking -> booking.getStartTime() != null)
                 .collect(java.util.stream.Collectors.groupingBy(
-                        booking -> String.valueOf(booking.getStartTime().getHours()),
+                        booking -> String.valueOf(booking.getStartTime().getHour()),
                         java.util.stream.Collectors.counting()
                 ));
 

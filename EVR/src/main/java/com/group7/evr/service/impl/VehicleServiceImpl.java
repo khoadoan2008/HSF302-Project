@@ -4,6 +4,7 @@ import com.group7.evr.entity.IssueReport;
 import com.group7.evr.entity.Station;
 import com.group7.evr.entity.User;
 import com.group7.evr.entity.Vehicle;
+import com.group7.evr.enums.BookingStatus;
 import com.group7.evr.enums.IssueCategory;
 import com.group7.evr.enums.IssuePriority;
 import com.group7.evr.enums.IssueStatus;
@@ -28,6 +29,7 @@ import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +38,12 @@ import java.util.Map;
 @RequiredArgsConstructor
 @Slf4j
 public class VehicleServiceImpl implements VehicleService {
+    private static final long TURNOVER_BUFFER_MINUTES = 30L;
+    private static final List<BookingStatus> ACTIVE_BOOKING_STATUSES = List.of(
+            BookingStatus.PENDING,
+            BookingStatus.CONFIRMED
+    );
+
     private final VehicleRepository vehicleRepository;
     private final UserRepository userRepository;
     private final IssueReportRepository issueReportRepository;
@@ -47,6 +55,23 @@ public class VehicleServiceImpl implements VehicleService {
     @Override
     public List<Vehicle> getAvailableVehicles(Integer stationId) {
         return vehicleRepository.findByStationStationIdAndStatus(stationId, VehicleStatus.AVAILABLE);
+    }
+
+    @Override
+    public List<Vehicle> getAvailableVehicles(Integer stationId, LocalDateTime startTime, LocalDateTime endTime) {
+        if (startTime == null || endTime == null) {
+            throw new IllegalArgumentException("Thời gian nhận xe và trả xe không được để trống");
+        }
+        if (!startTime.isBefore(endTime)) {
+            throw new IllegalArgumentException("Thời gian nhận xe phải trước thời gian trả xe");
+        }
+        return vehicleRepository.findAvailableVehiclesForTimeRange(
+                stationId,
+                startTime.minusMinutes(TURNOVER_BUFFER_MINUTES),
+                endTime.plusMinutes(TURNOVER_BUFFER_MINUTES),
+                VehicleStatus.MAINTENANCE,
+                ACTIVE_BOOKING_STATUSES
+        );
     }
 
     @Override

@@ -101,5 +101,9 @@ export const bookingService = {
   getContractByBookingId: async (bookingId) => {
     return apiClient.get(ENDPOINTS.STAFF_CONTRACT_BY_BOOKING(bookingId));
   },
+
+  getVehicleBookedSlots: async (vehicleId) => {
+    return apiClient.get(ENDPOINTS.GET_VEHICLE_BOOKED_SLOTS(vehicleId));
+  },
 };
 

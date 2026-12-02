@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import StaffLayout from '@components/layout/StaffLayout/StaffLayout';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@contexts/AuthContext';
 import { staffService } from '@services/staff.service';
 import { vehicleService } from '@services/vehicle.service';
@@ -13,16 +13,23 @@ import './CreateHandoverPage.css';
 
 const CreateHandoverPage = () => {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
+
+  const initialContractId = searchParams.get('contractId') || '';
+  const initialVehicleId = searchParams.get('vehicleId') || '';
+  const initialReportType = searchParams.get('reportType') || 'PRE_RENTAL';
+
   const [formData, setFormData] = useState({
-    contractId: '',
-    vehicleId: '',
+    contractId: initialContractId,
+    vehicleId: initialVehicleId,
     battery: '',
     damageDescription: '',
-    reportType: 'CHECK_IN',
+    reportType: initialReportType === 'POST_RENTAL' ? 'POST_RENTAL' : 'PRE_RENTAL',
   });
   const [vehicles, setVehicles] = useState([]);
   const [contracts, setContracts] = useState([]);
+  const [selectedBookingId, setSelectedBookingId] = useState('');
   const [photos, setPhotos] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
@@ -32,44 +39,44 @@ const CreateHandoverPage = () => {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [vehiclesData, checkInResponse, returnResponse] = await Promise.all([
+        const [vehiclesResponse, contractsResponse] = await Promise.all([
           vehicleService.getVehicles(),
-          bookingService.getStaffCheckInQueue(user.userId).catch(() => []),
-          bookingService.getStaffReturnQueue(user.userId).catch(() => []),
+          bookingService.getStaffContracts(user.userId).catch(() => ({ contracts: [] })),
         ]);
-        setVehicles(Array.isArray(vehiclesData) ? vehiclesData : []);
-        
-        // Handle different response structures
-        const normalizeBookings = (response) => {
-          if (!response) return [];
-          if (Array.isArray(response)) return response;
-          if (response.data && Array.isArray(response.data)) return response.data;
-          if (response.content && Array.isArray(response.content)) return response.content;
-          if (response.bookings && Array.isArray(response.bookings)) return response.bookings;
-          return [];
-        };
-        
-        const checkInList = normalizeBookings(checkInResponse);
-        const returnList = normalizeBookings(returnResponse);
-        
-        // Combine check-in and return queues, remove duplicates
-        const allBookings = [];
-        const bookingIds = new Set();
-        
-        const addBooking = (booking) => {
-          if (booking && booking.bookingId && !bookingIds.has(booking.bookingId)) {
-            bookingIds.add(booking.bookingId);
-            allBookings.push(booking);
+
+        const vehicleList = Array.isArray(vehiclesResponse)
+          ? vehiclesResponse
+          : Array.isArray(vehiclesResponse?.vehicles)
+          ? vehiclesResponse.vehicles
+          : [];
+        setVehicles(vehicleList);
+
+        const rawContracts = Array.isArray(contractsResponse?.contracts)
+          ? contractsResponse.contracts
+          : [];
+        const signedContracts = rawContracts.filter((item) => item?.contract?.contractId);
+        setContracts(signedContracts);
+
+        if (initialContractId) {
+          const matched = signedContracts.find(
+            (item) => String(item.contract.contractId) === String(initialContractId)
+          );
+          if (matched) {
+            setSelectedBookingId(matched.booking?.bookingId || '');
+            setFormData((prev) => ({
+              ...prev,
+              vehicleId: prev.vehicleId || String(matched.booking?.vehicle?.vehicleId || ''),
+              battery:
+                prev.battery ||
+                (matched.booking?.vehicle?.batteryLevel != null
+                  ? String(matched.booking.vehicle.batteryLevel)
+                  : ''),
+            }));
           }
-        };
-        
-        checkInList.forEach(addBooking);
-        returnList.forEach(addBooking);
-        
-        setContracts(allBookings);
+        }
       } catch (err) {
         console.error('Error fetching handover data:', err);
-        setError('Không thể tải dữ liệu xe hoặc booking. Vui lòng thử lại.');
+        setError('Không thể tải dữ liệu hợp đồng hoặc xe. Vui lòng thử lại.');
       } finally {
         setLoadingData(false);
       }
@@ -78,19 +85,23 @@ const CreateHandoverPage = () => {
     if (user?.userId) {
       fetchData();
     }
-  }, [user]);
+  }, [user, initialContractId]);
 
   const handleChange = (event) => {
     const { name, value } = event.target;
-    
-    // If booking is selected, auto-fill vehicle
+
     if (name === 'contractId' && value) {
-      const selectedBooking = contracts.find(c => c.bookingId === parseInt(value));
-      if (selectedBooking && selectedBooking.vehicle) {
+      const selectedItem = contracts.find(
+        (item) => String(item.contract.contractId) === String(value)
+      );
+      if (selectedItem) {
+        const veh = selectedItem.booking?.vehicle;
+        setSelectedBookingId(selectedItem.booking?.bookingId || '');
         setFormData((prev) => ({
           ...prev,
-          [name]: value,
-          vehicleId: selectedBooking.vehicle.vehicleId || prev.vehicleId,
+          contractId: value,
+          vehicleId: veh?.vehicleId ? String(veh.vehicleId) : prev.vehicleId,
+          battery: veh?.batteryLevel != null ? String(veh.batteryLevel) : prev.battery,
         }));
       } else {
         setFormData((prev) => ({ ...prev, [name]: value }));
@@ -98,13 +109,13 @@ const CreateHandoverPage = () => {
     } else {
       setFormData((prev) => ({ ...prev, [name]: value }));
     }
-    
+
     setError(null);
     setSuccess(null);
   };
 
   const handleFileChange = (event) => {
-    const files = Array.from(event.target.files || []);
+    const files = Array.from(event.target.files || []).slice(0, 5);
     setPhotos(files);
   };
 
@@ -112,6 +123,13 @@ const CreateHandoverPage = () => {
     event.preventDefault();
     setError(null);
     setSuccess(null);
+
+    const batteryVal = Number(formData.battery);
+    if (Number.isNaN(batteryVal) || batteryVal < 0 || batteryVal > 100) {
+      setError('Mức pin phải nằm trong khoảng từ 0 đến 100%.');
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -119,15 +137,19 @@ const CreateHandoverPage = () => {
         user.userId,
         Number(formData.contractId),
         Number(formData.vehicleId),
-        Number(formData.battery),
+        batteryVal,
         formData.damageDescription || null,
         photos,
         formData.reportType
       );
-      setSuccess('Đã tạo biên bản bàn giao.');
+      setSuccess('Đã tạo biên bản bàn giao xe và cập nhật mức pin thành công.');
       setTimeout(() => {
-        navigate('/staff/handover/create');
-      }, 1400);
+        if (selectedBookingId) {
+          navigate(`/staff/contracts/${selectedBookingId}`);
+        } else {
+          navigate('/staff/contracts');
+        }
+      }, 1200);
     } catch (err) {
       setError(err.response?.data?.message || 'Không thể tạo biên bản bàn giao.');
     } finally {
@@ -141,8 +163,8 @@ const CreateHandoverPage = () => {
         <section className="staff-handover__hero">
           <div>
             <span>Biên bản bàn giao</span>
-            <h1>Tạo báo cáo ca trực</h1>
-            <p>Ghi nhận thông tin xe, mức pin và hiện trạng khi bàn giao giữa ca hoặc giữa trạm.</p>
+            <h1>Lập biên bản bàn giao xe</h1>
+            <p>Ghi nhận mức pin, hiện trạng và hình ảnh xe khi giao xe (Pre-Rental) hoặc nhận lại xe (Post-Rental).</p>
           </div>
         </section>
 
@@ -157,7 +179,7 @@ const CreateHandoverPage = () => {
           <form className="staff-handover__form" onSubmit={handleSubmit}>
             <div className="staff-handover__grid">
               <div className="staff-handover__field">
-                <label htmlFor="contractId">Booking liên quan</label>
+                <label htmlFor="contractId">Hợp đồng đã ký</label>
                 <select
                   id="contractId"
                   name="contractId"
@@ -166,20 +188,24 @@ const CreateHandoverPage = () => {
                   required
                   disabled={contracts.length === 0}
                 >
-                  <option value="">Chọn booking</option>
+                  <option value="">Chọn hợp đồng</option>
                   {contracts.length > 0 ? (
-                    contracts.map((contract) => (
-                      <option key={contract.bookingId} value={contract.bookingId}>
-                        Booking #{contract.bookingId} – {contract.vehicle?.plateNumber || contract.vehicle?.model?.modelName || 'Chưa cập nhật'} ({contract.bookingStatus || 'N/A'})
+                    contracts.map((item) => (
+                      <option key={item.contract.contractId} value={item.contract.contractId}>
+                        Hợp đồng #{item.contract.contractId} (Booking #{item.booking?.bookingId}) –{' '}
+                        {item.booking?.vehicle?.plateNumber || 'Chưa có biển số'} –{' '}
+                        {item.booking?.user?.name || 'Khách hàng'}
                       </option>
                     ))
                   ) : (
-                    <option value="" disabled>Không có booking nào</option>
+                    <option value="" disabled>
+                      Chưa có hợp đồng nào được ký
+                    </option>
                   )}
                 </select>
                 {contracts.length === 0 && !loadingData && (
-                  <small style={{ color: 'rgba(255, 255, 255, 0.6)', display: 'block', marginTop: '0.5rem' }}>
-                    Không có booking nào trong queue check-in hoặc return của bạn.
+                  <small style={{ color: 'rgba(255, 255, 255, 0.7)', display: 'block', marginTop: '0.5rem' }}>
+                    Chưa có hợp đồng nào được ký tại trạm của bạn. Vào mục Hợp đồng để ký hợp đồng trước khi bàn giao.
                   </small>
                 )}
               </div>
@@ -196,14 +222,14 @@ const CreateHandoverPage = () => {
                   <option value="">Chọn xe</option>
                   {vehicles.map((vehicle) => (
                     <option key={vehicle.vehicleId} value={vehicle.vehicleId}>
-                      {vehicle.model?.modelName || vehicle.model?.name || 'EV'} – {vehicle.plateNumber}
+                      {vehicle.model?.modelName || vehicle.model?.name || 'EV'} – {vehicle.plateNumber} (Pin: {vehicle.batteryLevel ?? 0}%)
                     </option>
                   ))}
                 </select>
               </div>
 
               <div className="staff-handover__field">
-                <label htmlFor="battery">Mức pin (%)</label>
+                <label htmlFor="battery">Mức pin hiện tại (%)</label>
                 <input
                   id="battery"
                   name="battery"
@@ -218,15 +244,15 @@ const CreateHandoverPage = () => {
               </div>
 
               <div className="staff-handover__field">
-                <label htmlFor="reportType">Loại báo cáo</label>
+                <label htmlFor="reportType">Loại biên bản</label>
                 <select id="reportType" name="reportType" value={formData.reportType} onChange={handleChange} required>
-                  <option value="CHECK_IN">Check-in</option>
-                  <option value="CHECK_OUT">Check-out</option>
+                  <option value="PRE_RENTAL">Bàn giao nhận xe (Pre-Rental)</option>
+                  <option value="POST_RENTAL">Bàn giao trả xe (Post-Rental)</option>
                 </select>
               </div>
 
               <div className="staff-handover__field staff-handover__field--full">
-                <label htmlFor="damageDescription">Ghi chú hiện trạng</label>
+                <label htmlFor="damageDescription">Ghi chú hiện trạng & hư hỏng</label>
                 <textarea
                   id="damageDescription"
                   name="damageDescription"
@@ -238,15 +264,15 @@ const CreateHandoverPage = () => {
               </div>
 
               <div className="staff-handover__field staff-handover__field--full">
-                <label htmlFor="photos">Ảnh kèm theo</label>
+                <label htmlFor="photos">Ảnh minh họa tình trạng xe</label>
                 <input id="photos" name="photos" type="file" accept="image/*" multiple onChange={handleFileChange} />
                 <small>Tải lên tối đa 5 ảnh minh họa tình trạng xe.</small>
               </div>
             </div>
 
             <div className="staff-handover__actions">
-              <button type="submit" className="btn btn-primary" disabled={submitting}>
-                {submitting ? <LoadingSpinner size="sm" /> : 'Gửi biên bản'}
+              <button type="submit" className="btn btn-primary" disabled={submitting || contracts.length === 0}>
+                {submitting ? <LoadingSpinner size="sm" /> : 'Lưu biên bản bàn giao'}
               </button>
               <button type="button" className="btn btn-outline-light" onClick={() => navigate(-1)}>
                 Hủy
@@ -260,4 +286,3 @@ const CreateHandoverPage = () => {
 };
 
 export default CreateHandoverPage;
-

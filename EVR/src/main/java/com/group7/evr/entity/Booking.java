@@ -1,12 +1,13 @@
 package com.group7.evr.entity;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
 import com.group7.evr.enums.BookingStatus;
 import com.group7.evr.enums.converter.BookingStatusConverter;
 import jakarta.persistence.*;
 import lombok.Data;
 
 import java.math.BigDecimal;
-import java.sql.Date;
+import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "Booking")
@@ -27,8 +28,13 @@ public class Booking {
     @ManyToOne
     @JoinColumn(name = "StaffID")
     private User staff;
-    private Date startTime;
-    private Date endTime;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm[:ss]")
+    private LocalDateTime startTime;
+
+    @JsonFormat(pattern = "yyyy-MM-dd'T'HH:mm[:ss]")
+    private LocalDateTime endTime;
+
     private BigDecimal totalPrice;
 
     @Column(name = "BookingStatus")

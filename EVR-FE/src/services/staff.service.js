@@ -38,6 +38,18 @@ export const staffService = {
     });
   },
 
+  getContractHandovers: async (contractId) => {
+    return apiClient.get(ENDPOINTS.GET_CONTRACT_HANDOVERS(contractId));
+  },
+
+  signContract: async (staffId, bookingId, renterSignature, staffSignature) => {
+    return apiClient.post(
+      ENDPOINTS.SIGN_CONTRACT,
+      { bookingId: Number(bookingId), renterSignature, staffSignature },
+      { params: { staffId } }
+    );
+  },
+
   createMaintenance: async (staffId, vehicleId, issue, scheduledAt = null) => {
     const params = { staffId, vehicleId, issue };
     if (scheduledAt) params.scheduledAt = scheduledAt;

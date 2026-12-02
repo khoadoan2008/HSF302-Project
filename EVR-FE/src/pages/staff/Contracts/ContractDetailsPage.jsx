@@ -1,9 +1,12 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useAuth } from '@contexts/AuthContext';
 import { bookingService } from '@services/booking.service';
+import { staffService } from '@services/staff.service';
 import StaffLayout from '@components/layout/StaffLayout/StaffLayout';
 import LoadingSpinner from '@components/common/LoadingSpinner';
 import ErrorMessage from '@components/common/ErrorMessage';
+import SuccessMessage from '@components/common/SuccessMessage';
 
 import './ContractDetailsPage.css';
 
@@ -46,30 +49,61 @@ const formatDate = (dateString) => {
 const ContractDetailsPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [booking, setBooking] = useState(null);
   const [contract, setContract] = useState(null);
+  const [handoverReports, setHandoverReports] = useState([]);
+  const [renterSignature, setRenterSignature] = useState('');
+  const [staffSignature, setStaffSignature] = useState('');
+  const [signing, setSigning] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(null);
+
+  const fetchData = useCallback(async () => {
+    try {
+      const response = await bookingService.getContractByBookingId(id);
+      if (response?.booking) {
+        setBooking(response.booking);
+        setRenterSignature((prev) => prev || response.booking.user?.name || '');
+      }
+      setContract(response?.contract || null);
+      setHandoverReports(Array.isArray(response?.handoverReports) ? response.handoverReports : []);
+      setStaffSignature((prev) => prev || user?.name || '');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Không thể tải chi tiết hợp đồng.');
+    } finally {
+      setLoading(false);
+    }
+  }, [id, user?.name]);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const response = await bookingService.getContractByBookingId(id);
-        if (response?.booking) {
-          setBooking(response.booking);
-        }
-        if (response?.contract) {
-          setContract(response.contract);
-        }
-      } catch (err) {
-        setError(err.response?.data?.message || 'Không thể tải chi tiết hợp đồng.');
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchData();
-  }, [id]);
+  }, [fetchData]);
+
+  const handleSignContract = async (e) => {
+    e.preventDefault();
+    setError(null);
+    setSuccess(null);
+    setSigning(true);
+    try {
+      await staffService.signContract(user.userId, id, renterSignature, staffSignature);
+      setSuccess('Đã ký và kích hoạt hợp đồng thuê xe thành công!');
+      await fetchData();
+    } catch (err) {
+      setError(err.response?.data?.message || 'Không thể ký hợp đồng. Vui lòng thử lại.');
+    } finally {
+      setSigning(false);
+    }
+  };
+
+  const goToCreateHandover = (reportType) => {
+    if (!contract?.contractId) return;
+    const vehicleId = booking?.vehicle?.vehicleId || '';
+    navigate(
+      `/staff/handover/create?contractId=${contract.contractId}&vehicleId=${vehicleId}&reportType=${reportType}`
+    );
+  };
 
   if (loading) {
     return (
@@ -117,9 +151,10 @@ const ContractDetailsPage = () => {
         <div className="contract-details__content">
           <div className="contract-details__main">
             <ErrorMessage message={error} onDismiss={() => setError(null)} />
+            <SuccessMessage message={success} onDismiss={() => setSuccess(null)} />
 
-            {/* Contract Information */}
-            {contract && (
+            {/* Contract Information or Inline Sign Form */}
+            {contract ? (
               <section className="contract-details__contract">
                 <h2>Thông tin hợp đồng</h2>
                 <div className="contract-details__contract-card">
@@ -144,9 +179,9 @@ const ContractDetailsPage = () => {
                       <span className="contract-details__info-label">Trạng thái hợp đồng</span>
                       <strong
                         className={`contract-details__badge ${
-                          contract.status === 'ACTIVE'
+                          contract.status === 'ACTIVE' || contract.status === 'Active'
                             ? 'contract-details__badge--active'
-                            : contract.status === 'COMPLETED'
+                            : contract.status === 'COMPLETED' || contract.status === 'Completed'
                             ? 'contract-details__badge--completed'
                             : ''
                         }`}
@@ -155,6 +190,110 @@ const ContractDetailsPage = () => {
                       </strong>
                     </div>
                   </div>
+                </div>
+              </section>
+            ) : (
+              <section className="contract-details__contract">
+                <h2>Ký &amp; Tạo hợp đồng thuê xe</h2>
+                <div className="contract-details__contract-card">
+                  <form onSubmit={handleSignContract}>
+                    <div className="contract-details__info-grid">
+                      <div className="contract-details__info-item">
+                        <label htmlFor="renterSignature" className="contract-details__info-label">
+                          Chữ ký khách hàng
+                        </label>
+                        <input
+                          id="renterSignature"
+                          type="text"
+                          className="form-control mt-1"
+                          value={renterSignature}
+                          onChange={(e) => setRenterSignature(e.target.value)}
+                          placeholder="Nhập họ tên / chữ ký khách hàng"
+                          required
+                        />
+                      </div>
+                      <div className="contract-details__info-item">
+                        <label htmlFor="staffSignature" className="contract-details__info-label">
+                          Chữ ký nhân viên bàn giao
+                        </label>
+                        <input
+                          id="staffSignature"
+                          type="text"
+                          className="form-control mt-1"
+                          value={staffSignature}
+                          onChange={(e) => setStaffSignature(e.target.value)}
+                          placeholder="Nhập họ tên / chữ ký nhân viên"
+                          required
+                        />
+                      </div>
+                    </div>
+                    <div className="mt-3">
+                      <button type="submit" className="btn btn-primary" disabled={signing}>
+                        {signing ? <LoadingSpinner size="sm" /> : 'Ký & Kích hoạt hợp đồng'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </section>
+            )}
+
+            {/* Handover Reports Section */}
+            {contract && (
+              <section className="contract-details__contract">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+                  <h2 style={{ margin: 0 }}>Biên bản bàn giao xe</h2>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-primary"
+                      onClick={() => goToCreateHandover('PRE_RENTAL')}
+                    >
+                      + Lập biên bản giao xe (Pre-Rental)
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-light"
+                      onClick={() => goToCreateHandover('POST_RENTAL')}
+                    >
+                      + Lập biên bản nhận lại xe (Post-Rental)
+                    </button>
+                  </div>
+                </div>
+                <div className="contract-details__contract-card">
+                  {handoverReports.length === 0 ? (
+                    <p style={{ margin: 0, opacity: 0.8 }}>
+                      Chưa có biên bản bàn giao nào cho hợp đồng này.
+                    </p>
+                  ) : (
+                    <div className="table-responsive">
+                      <table className="table table-sm mb-0" style={{ color: 'inherit' }}>
+                        <thead>
+                          <tr>
+                            <th>Loại</th>
+                            <th>Thời gian</th>
+                            <th>Mức pin</th>
+                            <th>Hiện trạng / Ghi chú</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {handoverReports.map((report) => (
+                            <tr key={report.reportId}>
+                              <td>
+                                <strong>
+                                  {report.reportType === 'PRE_RENTAL'
+                                    ? 'Giao xe (Pre-Rental)'
+                                    : 'Nhận lại xe (Post-Rental)'}
+                                </strong>
+                              </td>
+                              <td>{formatDate(report.reportTime)}</td>
+                              <td>{report.battery != null ? `${report.battery}%` : '—'}</td>
+                              <td>{report.damageDescription || 'Không ghi nhận hư hỏng'}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               </section>
             )}

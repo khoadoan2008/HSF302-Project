@@ -1,8 +1,10 @@
 package com.group7.evr.controllers;
 
+import com.group7.evr.entity.Contract;
 import com.group7.evr.entity.Maintenance;
 import com.group7.evr.entity.VehicleConditionReport;
 import com.group7.evr.service.impl.StationStaffServiceImpl;
+import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +19,33 @@ import java.util.List;
 @RequiredArgsConstructor
 public class StationStaffController {
     private final StationStaffServiceImpl stationStaffService;
+
+    @PostMapping("/contracts/sign")
+    public ResponseEntity<Contract> signContract(
+            @RequestParam Integer staffId,
+            @RequestBody SignContractRequest request
+    ) {
+        return ResponseEntity.ok(
+                stationStaffService.signContract(
+                        staffId,
+                        request.getBookingId(),
+                        request.getRenterSignature(),
+                        request.getStaffSignature()
+                )
+        );
+    }
+
+    @GetMapping("/handover/contract/{contractId}")
+    public ResponseEntity<List<VehicleConditionReport>> getContractHandovers(@PathVariable Integer contractId) {
+        return ResponseEntity.ok(stationStaffService.getHandoverReportsByContract(contractId));
+    }
+
+    @Data
+    public static class SignContractRequest {
+        private Integer bookingId;
+        private String renterSignature;
+        private String staffSignature;
+    }
 
     @PostMapping("/handover")
     public ResponseEntity<VehicleConditionReport> createHandover(

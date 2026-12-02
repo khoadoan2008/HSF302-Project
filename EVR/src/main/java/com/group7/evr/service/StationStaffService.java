@@ -16,6 +16,8 @@ public interface StationStaffService {
                                                        BigDecimal battery, String damageDescription, MultipartFile[] photos,
                                                        String reportType) throws IOException;
 
+    public List<VehicleConditionReport> getHandoverReportsByContract(Integer contractId);
+
     public Contract signContract(Integer staffId, Integer bookingId, String renterSignature, String staffSignature);
 
     public User verifyCustomer(Integer staffId, Integer userId);

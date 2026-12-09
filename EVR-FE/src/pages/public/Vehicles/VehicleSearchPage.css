@@ -1,11 +1,11 @@
 .vehicle-search-page {
-  background-color: #f7f9fc;
+  background-color: var(--evr-page);
   min-height: calc(100vh - 160px);
 }
 
 .vehicle-search-hero {
-  background: linear-gradient(135deg, #0a2540 0%, #1a4d90 100%);
-  color: #ffffff;
+  background: var(--evr-hero);
+  color: var(--evr-text);
   padding: 5rem 0;
 }
 
@@ -20,7 +20,7 @@
   display: inline-block;
   padding: 0.4rem 1rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--evr-blue-tint);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   font-size: 0.82rem;
@@ -44,8 +44,8 @@
   gap: 1.2rem;
   padding: 2rem;
   border-radius: 24px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: var(--evr-surface);
+  border: 1px solid var(--evr-border);
   backdrop-filter: blur(8px);
 }
 
@@ -79,12 +79,12 @@
 }
 
 .filters-card {
-  background: linear-gradient(180deg, #0a2540 0%, #123762 100%);
-  color: #ffffff;
+  background: var(--evr-surface);
+  color: var(--evr-text);
   padding: 2.2rem;
   border-radius: 24px;
-  box-shadow: 0 22px 40px rgba(10, 37, 64, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 22px 40px rgba(10, 37, 64, 0.12);
+  border: 1px solid var(--evr-border);
 }
 
 .filters-card h2 {
@@ -94,7 +94,7 @@
 
 .filters-card p {
   margin: 0 0 1.6rem;
-  color: rgba(255, 255, 255, 0.78);
+  color: var(--evr-muted);
 }
 
 .filters-form {
@@ -112,25 +112,25 @@
   font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.75);
+  color: var(--evr-muted);
 }
 
 .filters-form input {
   height: 46px;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.08);
-  color: #ffffff;
+  border: 1px solid var(--evr-input-border);
+  background: var(--evr-surface);
+  color: var(--evr-text);
   padding: 0 0.9rem;
 }
 
 .filters-form input::placeholder {
-  color: rgba(255, 255, 255, 0.55);
+  color: var(--evr-muted);
 }
 
 .filters-form input:focus {
-  border-color: rgba(0, 209, 255, 0.65);
-  box-shadow: 0 0 0 0.2rem rgba(0, 209, 255, 0.2);
+  border-color: var(--evr-primary);
+  box-shadow: 0 0 0 0.2rem var(--evr-focus);
   outline: none;
 }
 
@@ -165,11 +165,11 @@
 }
 
 .vehicle-search-card {
-  background: #ffffff;
+  background: var(--evr-surface);
   border-radius: 26px;
   overflow: hidden;
-  border: 1px solid rgba(12, 41, 73, 0.12);
-  box-shadow: 0 20px 36px rgba(14, 44, 78, 0.12);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 20px 36px rgba(10, 37, 64, 0.08);
   display: flex;
   flex-direction: column;
   transition: transform 0.3s ease, box-shadow 0.3s ease;
@@ -177,7 +177,7 @@
 
 .vehicle-search-card:hover {
   transform: translateY(-6px);
-  box-shadow: 0 26px 46px rgba(14, 44, 78, 0.18);
+  box-shadow: 0 26px 46px rgba(10, 37, 64, 0.08);
 }
 
 .vehicle-search-card__image {
@@ -211,10 +211,10 @@
   margin: 0;
   font-size: 1.3rem;
   font-weight: 600;
-  color: #0a2540;
+  color: var(--evr-text);
 }
 
-.status-badge {
+.vehicle-search-page .status-badge {
   display: inline-flex;
   align-items: center;
   padding: 0.35rem 0.8rem;
@@ -223,24 +223,24 @@
   font-weight: 600;
 }
 
-.status--available {
+.vehicle-search-page .status--available {
   background: rgba(0, 196, 140, 0.16);
-  color: #008f67;
+  color: var(--evr-success);
 }
 
-.status--rented {
+.vehicle-search-page .status--rented {
   background: rgba(255, 184, 0, 0.18);
-  color: #b87300;
+  color: var(--evr-warning);
 }
 
-.status--maintenance {
+.vehicle-search-page .status--maintenance {
   background: rgba(230, 81, 0, 0.18);
-  color: #c44c06;
+  color: var(--evr-danger);
 }
 
-.status--unknown {
+.vehicle-search-page .status--unknown {
   background: rgba(10, 37, 64, 0.12);
-  color: #0a2540;
+  color: var(--evr-text);
 }
 
 .vehicle-search-card__specs {
@@ -252,13 +252,13 @@
   font-size: 0.78rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #5b6f82;
+  color: var(--evr-muted);
 }
 
 .vehicle-search-card__specs dd {
   margin: 0;
   font-weight: 600;
-  color: #0f2740;
+  color: var(--evr-text);
 }
 
 .vehicle-search-card__footer {
@@ -275,12 +275,12 @@
 
 .vehicle-search-empty,
 .vehicle-search-placeholder {
-  background: linear-gradient(135deg, #ffffff 0%, #eef3fb 100%);
+  background: linear-gradient(135deg, var(--evr-surface) 0%, #eef3fb 100%);
   border-radius: 26px;
-  border: 1px dashed rgba(10, 37, 64, 0.2);
+  border: 1px dashed var(--evr-border);
   padding: 3rem 2rem;
   text-align: center;
-  color: #0a2540;
+  color: var(--evr-text);
 }
 
 .vehicle-search-empty__icon {

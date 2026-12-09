@@ -26,7 +26,7 @@ class StationStaffContractHandoverTest {
     @Mock private BookingRepository bookingRepository;
     @Mock private ContractRepository contractRepository;
     @Mock private VehicleConditionReportRepository reportRepository;
-    @Mock private ComplaintRepository complaintRepository;
+    @Mock private FeedbackRepository feedbackRepository;
     @Mock private AuditLogRepository auditLogRepository;
     @Mock private MaintenanceRepository maintenanceRepository;
 
@@ -37,7 +37,6 @@ class StationStaffContractHandoverTest {
     private Station station2;
     private User staff;
     private Vehicle vehicle;
-    private Booking booking;
     private Contract contract;
 
     @BeforeEach
@@ -61,64 +60,55 @@ class StationStaffContractHandoverTest {
         vehicle.setBatteryLevel(new BigDecimal("80"));
         vehicle.setStatus(VehicleStatus.AVAILABLE);
 
-        booking = new Booking();
-        booking.setBookingId(100);
-        booking.setStation(station1);
-        booking.setVehicle(vehicle);
-        booking.setBookingStatus(BookingStatus.CONFIRMED);
-
         contract = new Contract();
         contract.setContractId(50);
-        contract.setBooking(booking);
-        contract.setStatus(ContractStatus.ACTIVE);
+        contract.setStation(station1);
+        contract.setVehicle(vehicle);
+        contract.setStatus(ContractStatus.PENDING);
     }
 
     @Test
-    void signContract_succeeds_forValidBookingAtStaffStation() {
+    void signContract_succeeds_forValidContractAtStaffStation() {
         when(userRepository.findById(2)).thenReturn(Optional.of(staff));
-        when(bookingRepository.findById(100)).thenReturn(Optional.of(booking));
-        when(contractRepository.findByBookingBookingId(100)).thenReturn(Optional.empty());
-        when(contractRepository.save(any(Contract.class))).thenAnswer(inv -> {
-            Contract c = inv.getArgument(0);
-            c.setContractId(50);
-            return c;
-        });
+        when(contractRepository.findById(50)).thenReturn(Optional.of(contract));
+        when(contractRepository.save(any(Contract.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Contract signed = staffService.signContract(2, 100, "Nguyễn Thị Thùy", "Trần Văn Hùng");
+        Contract signed = staffService.signContract(2, 50, "Nguyễn Thị Thùy", "Trần Văn Hùng");
 
         assertNotNull(signed);
         assertEquals(ContractStatus.ACTIVE, signed.getStatus());
         assertEquals("Nguyễn Thị Thùy", signed.getRenterSignature());
         assertEquals("Trần Văn Hùng", signed.getStaffSignature());
+        assertEquals(VehicleStatus.RENTED, vehicle.getStatus());
         verify(auditLogRepository).save(any(AuditLog.class));
     }
 
     @Test
     void signContract_throws_whenSignaturesBlank() {
         assertThrows(IllegalArgumentException.class,
-                () -> staffService.signContract(2, 100, "   ", "Trần Văn Hùng"));
+                () -> staffService.signContract(2, 50, "   ", "Trần Văn Hùng"));
         assertThrows(IllegalArgumentException.class,
-                () -> staffService.signContract(2, 100, "Nguyễn Thị Thùy", ""));
+                () -> staffService.signContract(2, 50, "Nguyễn Thị Thùy", ""));
     }
 
     @Test
-    void signContract_throws_whenBookingCancelled() {
-        booking.setBookingStatus(BookingStatus.CANCELLED);
+    void signContract_throws_whenContractCancelled() {
+        contract.setStatus(ContractStatus.CANCELLED);
         when(userRepository.findById(2)).thenReturn(Optional.of(staff));
-        when(bookingRepository.findById(100)).thenReturn(Optional.of(booking));
+        when(contractRepository.findById(50)).thenReturn(Optional.of(contract));
 
         assertThrows(IllegalStateException.class,
-                () -> staffService.signContract(2, 100, "Nguyễn Thị Thùy", "Trần Văn Hùng"));
+                () -> staffService.signContract(2, 50, "Nguyễn Thị Thùy", "Trần Văn Hùng"));
     }
 
     @Test
-    void signContract_throws_whenStaffStationDiffersFromBookingStation() {
-        booking.setStation(station2);
+    void signContract_throws_whenStaffStationDiffersFromContractStation() {
+        contract.setStation(station2);
         when(userRepository.findById(2)).thenReturn(Optional.of(staff));
-        when(bookingRepository.findById(100)).thenReturn(Optional.of(booking));
+        when(contractRepository.findById(50)).thenReturn(Optional.of(contract));
 
         assertThrows(IllegalStateException.class,
-                () -> staffService.signContract(2, 100, "Nguyễn Thị Thùy", "Trần Văn Hùng"));
+                () -> staffService.signContract(2, 50, "Nguyễn Thị Thùy", "Trần Văn Hùng"));
     }
 
     @Test

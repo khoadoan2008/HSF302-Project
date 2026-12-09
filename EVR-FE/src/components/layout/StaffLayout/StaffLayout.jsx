@@ -1,11 +1,11 @@
-import { useState } from 'react';
 import StaffHeader from '../Header/StaffHeader';
 import StaffSidebar from '../Sidebar/StaffSidebar';
+import { useSidebarCollapsed } from '../useSidebarCollapsed';
 
 import './StaffLayout.css';
 
 const StaffLayout = ({ children }) => {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useSidebarCollapsed();
 
   return (
     <div className="staff-shell">

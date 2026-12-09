@@ -90,7 +90,7 @@ const UserVerificationPage = () => {
                       <td>{user.email}</td>
                       <td>{user.phone}</td>
                       <td>
-                        <span className={`badge ${user.verified ? 'bg-success' : 'bg-warning'}`}>
+                        <span className={`badge ${user.verified ? 'text-bg-success' : 'text-bg-warning'}`}>
                           {user.verified ? 'Verified' : 'Unverified'}
                         </span>
                       </td>

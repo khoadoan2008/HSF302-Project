@@ -20,6 +20,8 @@ const StaffHeader = ({ onToggleSidebar, sidebarCollapsed }) => {
           type="button"
           className={`staff-header__toggle ${sidebarCollapsed ? 'is-collapsed' : ''}`}
           onClick={onToggleSidebar}
+          aria-expanded={!sidebarCollapsed}
+          aria-label={sidebarCollapsed ? 'Mở thanh điều hướng' : 'Thu gọn thanh điều hướng'}
         >
           <span />
           <span />
@@ -31,11 +33,14 @@ const StaffHeader = ({ onToggleSidebar, sidebarCollapsed }) => {
       </div>
 
       <div className="staff-header__right">
-        <Link to="/staff/bookings/check-in" className="staff-header__action">
-          Check-in
+        <Link to="/staff/contracts/check-in" className="staff-header__action">
+          Hợp đồng giao xe
+        </Link>
+        <Link to="/staff/bookings" className="staff-header__action">
+          Booking sạc
         </Link>
         <Link to="/staff/maintenance" className="staff-header__action">
-          Maintenance
+          Bảo trì
         </Link>
         <div className="staff-header__user">
           <div className="staff-header__avatar">{initials}</div>

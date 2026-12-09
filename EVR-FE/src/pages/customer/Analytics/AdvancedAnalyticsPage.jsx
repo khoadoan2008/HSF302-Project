@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import CustomerLayout from '@components/layout/CustomerLayout/CustomerLayout';
 import { useAuth } from '@contexts/AuthContext';
-import { bookingService } from '@services/booking.service';
+import { contractService } from '@services/contract.service';
 import LoadingSpinner from '@components/common/LoadingSpinner';
 import ErrorMessage from '@components/common/ErrorMessage';
 
@@ -21,7 +21,7 @@ const AdvancedAnalyticsPage = () => {
       }
 
       try {
-        const data = await bookingService.getAdvancedAnalytics(user.userId);
+        const data = await contractService.getAdvancedAnalytics(user.userId);
         setAnalytics(data || null);
       } catch (err) {
         setError(err.response?.data?.message || 'Không thể tải analytics nâng cao.');

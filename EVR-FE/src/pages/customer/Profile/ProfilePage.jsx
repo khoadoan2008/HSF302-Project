@@ -117,7 +117,7 @@ const ProfilePage = () => {
                     <span>Bảo mật &amp; đăng nhập</span>
                     <p>Đổi mật khẩu và quản lý bảo mật.</p>
                   </Link>
-                  <Link to="/bookings/history">
+                  <Link to="/contracts/history">
                     <span>Lịch sử đặt xe</span>
                     <p>Theo dõi các chuyến đi đã thực hiện.</p>
                   </Link>
@@ -126,7 +126,7 @@ const ProfilePage = () => {
                 <div className="profile-settings__card profile-settings__support">
                   <h2>Cần hỗ trợ?</h2>
                   <p>Đội ngũ EVR sẵn sàng hỗ trợ bạn 24/7 qua hotline 1900 636 558 hoặc email support@evr.vn.</p>
-                  <Link to="/bookings/create" className="btn btn-outline-light">
+                  <Link to="/contracts/create" className="btn btn-outline-secondary">
                     Đặt xe ngay
                   </Link>
                 </div>

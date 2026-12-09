@@ -9,11 +9,10 @@ const StaffSidebar = ({ collapsed }) => {
   const menu = useMemo(
     () => [
       { path: '/staff/dashboard', label: 'Bảng điều khiển', icon: 'dashboard' },
-      { path: '/staff/bookings/check-in', label: 'Check-in khách', icon: 'check' },
-      { path: '/staff/bookings/return', label: 'Trả xe', icon: 'return' },
+      { path: '/staff/contracts/check-in', label: 'Giao xe (Hợp đồng)', icon: 'check' },
+      { path: '/staff/contracts/return', label: 'Trả xe (Hợp đồng)', icon: 'return' },
       { path: '/staff/contracts', label: 'Quản lý hợp đồng', icon: 'contracts' },
-      { path: '/staff/bookings/check-in', label: 'Check-in khách', icon: 'check' },
-      { path: '/staff/bookings/return', label: 'Trả xe', icon: 'return' },
+      { path: '/staff/bookings', label: 'Vận hành trạm sạc', icon: 'charging' },
       { path: '/staff/handover/create', label: 'Bàn giao nhanh', icon: 'handover' },
       { path: '/staff/maintenance', label: 'Bảo dưỡng', icon: 'wrench' },
     ],
@@ -86,6 +85,9 @@ const StaffSidebar = ({ collapsed }) => {
           <line x1="16" y1="13" x2="8" y2="13" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
           <line x1="16" y1="17" x2="8" y2="17" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
           <polyline points="10 9 9 9 8 9" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </symbol>
+        <symbol id="staff-icon-charging" viewBox="0 0 24 24">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </symbol>
       </svg>
     </aside>

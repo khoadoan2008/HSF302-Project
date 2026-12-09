@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import MainLayout from '@components/layout/MainLayout/MainLayout';
 import { vehicleService } from '@services/vehicle.service';
@@ -14,12 +14,12 @@ const STATUS_METADATA = {
 };
 
 /* const MODEL_IMAGE_MAP = {
-  urban: '/images/models/urban-compact.svg',
-  executive: '/images/models/executive-sedan.svg',
-  adventure: '/images/models/adventure-suv.svg',
-  suv: '/images/models/adventure-suv.svg',
-  sedan: '/images/models/executive-sedan.svg',
-  compact: '/images/models/urban-compact.svg',
+  urban: '/images/vehicles/urban-compact.svg',
+  executive: '/images/vehicles/executive-sedan.svg',
+  adventure: '/images/vehicles/adventure-suv.svg',
+  suv: '/images/vehicles/adventure-suv.svg',
+  sedan: '/images/vehicles/executive-sedan.svg',
+  compact: '/images/vehicles/urban-compact.svg',
 }; */
 
 const MODEL_IMAGE_MAP = {
@@ -120,29 +120,6 @@ const VehicleSearchPage = () => {
     setHasSearched(false);
   };
 
-  const fleetMetrics = useMemo(() => {
-    if (!vehicles.length) {
-      return { total: 0, avgBattery: 0, available: 0 };
-    }
-
-    return vehicles.reduce(
-      (acc, vehicle) => {
-        const battery = Number(vehicle.batteryLevel) || 0;
-        const status = vehicle.status || '';
-
-        return {
-          total: acc.total + 1,
-          avgBattery: acc.avgBattery + battery,
-          available: acc.available + (status === 'AVAILABLE' ? 1 : 0),
-        };
-      },
-      { total: 0, avgBattery: 0, available: 0 }
-    );
-  }, [vehicles]);
-
-  const averageBattery =
-    fleetMetrics.total > 0 ? Math.round(fleetMetrics.avgBattery / fleetMetrics.total) : 0;
-
   return (
     <MainLayout>
       <div className="vehicle-search-page">
@@ -198,7 +175,7 @@ const VehicleSearchPage = () => {
                     <button type="submit" className="btn btn-primary" disabled={loading}>
                       {loading ? <LoadingSpinner size="sm" /> : 'Tìm kiếm'}
                     </button>
-                    <button type="button" className="btn btn-outline-light" onClick={handleClear}>
+                    <button type="button" className="btn btn-outline-secondary" onClick={handleClear}>
                       Xóa bộ lọc
                     </button>
                   </div>
@@ -286,7 +263,7 @@ const VehicleSearchPage = () => {
                             Xem chi tiết
                           </Link>
                           <Link
-                            to={`/bookings/create?vehicleId=${vehicle.vehicleId}`}
+                            to={`/contracts/create?vehicleId=${vehicle.vehicleId}`}
                             className="btn btn-outline-primary"
                           >
                             Đặt ngay

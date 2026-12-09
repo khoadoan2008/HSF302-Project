@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
-import { bookingService } from '@services/booking.service';
+import { useParams, Link } from 'react-router-dom';
+import { contractService } from '@services/contract.service';
+import { useAuth } from '@contexts/AuthContext';
 import CustomerLayout from '@components/layout/CustomerLayout/CustomerLayout';
 import LoadingSpinner from '@components/common/LoadingSpinner';
 import ErrorMessage from '@components/common/ErrorMessage';
@@ -10,10 +11,11 @@ import './BookingDetailsPage.css';
 
 const STATUS_METADATA = {
   COMPLETED: { label: 'Hoàn tất', badge: 'status--completed', color: '#009968' },
-  CONFIRMED: { label: 'Đã xác nhận', badge: 'status--confirmed', color: '#006fd6' },
-  PENDING: { label: 'Chờ duyệt', badge: 'status--pending', color: '#c98500' },
+  ACTIVE: { label: 'Đang thuê', badge: 'status--confirmed', color: '#006fd6' },
+  PENDING: { label: 'Chờ nhận xe', badge: 'status--pending', color: '#c98500' },
   CANCELLED: { label: 'Đã hủy', badge: 'status--cancelled', color: '#6c757d' },
   DENIED: { label: 'Đã từ chối', badge: 'status--denied', color: '#dc3545' },
+  VIOLATED: { label: 'Vi phạm', badge: 'status--denied', color: '#dc3545' },
 };
 
 const normalizeModelImage = (rawPath) => {
@@ -59,13 +61,13 @@ const fallbackModelImage = (vehicle) => {
   const normalized = modelCode.toLowerCase().replace(/\s+/g, '');
 
   if (normalized.includes('urban') || normalized.includes('compact')) {
-    return '/images/models/urban-compact.svg';
+    return '/images/vehicles/urban-compact.svg';
   }
   if (normalized.includes('executive') || normalized.includes('sedan')) {
-    return '/images/models/executive-sedan.svg';
+    return '/images/vehicles/executive-sedan.svg';
   }
   if (normalized.includes('adventure') || normalized.includes('suv')) {
-    return '/images/models/adventure-suv.svg';
+    return '/images/vehicles/adventure-suv.svg';
   }
 
   return '/images/models/default-vehicle.svg';
@@ -97,26 +99,49 @@ const calculateDuration = (startTime, endTime) => {
 
 const BookingDetailsPage = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
-  const [booking, setBooking] = useState(null);
+  const { user } = useAuth();
+  const [contract, setContract] = useState(null);
+  const [settled, setSettled] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [cancelling, setCancelling] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
 
   useEffect(() => {
-    const fetchBooking = async () => {
+    const fetchContract = async () => {
       try {
-        const data = await bookingService.getBooking(id);
-        setBooking(data);
+        const details = await contractService.getContractDetails(id);
+        if (details && details.contract) {
+          setContract(details.contract);
+          setSettled(Boolean(details.settled));
+        } else {
+          const data = await contractService.getContract(id);
+          setContract(data);
+        }
       } catch (err) {
-        setError(err.response?.data?.message || 'Không thể tải chi tiết booking.');
+        setError(err.response?.data?.message || 'Không thể tải chi tiết hợp đồng.');
       } finally {
         setLoading(false);
       }
     };
 
-    fetchBooking();
+    fetchContract();
   }, [id]);
+
+  const handleCancelContract = async () => {
+    if (!user?.userId || !contract?.contractId) return;
+    setCancelling(true);
+    setError(null);
+    try {
+      const updated = await contractService.cancelContract(contract.contractId, user.userId);
+      setContract(updated);
+      setSuccess('Đã hủy hợp đồng thuê xe thành công.');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Không thể hủy hợp đồng.');
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -130,15 +155,15 @@ const BookingDetailsPage = () => {
     );
   }
 
-  if (!booking) {
+  if (!contract) {
     return (
       <CustomerLayout>
         <div className="booking-details">
           <div className="booking-details__empty">
-            <h2>Không tìm thấy booking</h2>
-            <p>Booking bạn đang tìm kiếm không tồn tại hoặc đã bị xóa.</p>
-            <Link to="/bookings/history" className="btn btn-primary">
-              Quay lại lịch sử
+            <h2>Không tìm thấy hợp đồng</h2>
+            <p>Hợp đồng thuê xe bạn đang tìm kiếm không tồn tại hoặc đã bị xóa.</p>
+            <Link to="/contracts/history" className="btn btn-primary">
+              Quay lại danh sách hợp đồng
             </Link>
           </div>
         </div>
@@ -146,22 +171,22 @@ const BookingDetailsPage = () => {
     );
   }
 
-  const statusInfo = STATUS_METADATA[booking.bookingStatus] || {
-    label: booking.bookingStatus,
+  const statusInfo = STATUS_METADATA[contract.status] || {
+    label: contract.status,
     badge: 'status--unknown',
     color: '#6c757d',
   };
 
-  const vehicleImage = getModelImage(booking.vehicle);
+  const vehicleImage = getModelImage(contract.vehicle);
 
   return (
     <CustomerLayout>
       <div className="booking-details">
         <div className="booking-details__header">
           <div>
-            <span className="booking-details__eyebrow">Chi tiết booking</span>
-            <h1>Booking #{booking.bookingId}</h1>
-            <p>Thông tin chi tiết về chuyến đi của bạn</p>
+            <span className="booking-details__eyebrow">Chi tiết hợp đồng thuê xe</span>
+            <h1>Hợp đồng #{contract.contractId}</h1>
+            <p>Thông tin chi tiết hợp đồng thuê xe trực tiếp của bạn</p>
           </div>
           <span
             className={`booking-details__status ${statusInfo.badge}`}
@@ -180,42 +205,42 @@ const BookingDetailsPage = () => {
               <h2>Thông tin xe</h2>
               <div className="booking-details__vehicle-card">
                 <div className="booking-details__vehicle-image">
-                  <img src={vehicleImage} alt={booking.vehicle?.model?.modelName || 'EVR Vehicle'} />
+                  <img src={vehicleImage} alt={contract.vehicle?.model?.modelName || 'EVR Vehicle'} />
                 </div>
                 <div className="booking-details__vehicle-info">
                   <div className="booking-details__vehicle-header">
                     <div>
-                      <h3>{booking.vehicle?.model?.modelName || booking.vehicle?.model?.name || 'Mẫu xe EV'}</h3>
-                      <p className="booking-details__vehicle-plate">Biển số: {booking.vehicle?.plateNumber || '—'}</p>
+                      <h3>{contract.vehicle?.model?.modelName || contract.vehicle?.model?.name || 'Mẫu xe EV'}</h3>
+                      <p className="booking-details__vehicle-plate">Biển số: {contract.vehicle?.plateNumber || '—'}</p>
                     </div>
-                    {booking.vehicle?.model?.brand && (
-                      <span className="booking-details__vehicle-brand">{booking.vehicle.model.brand}</span>
+                    {contract.vehicle?.model?.brand && (
+                      <span className="booking-details__vehicle-brand">{contract.vehicle.model.brand}</span>
                     )}
                   </div>
                   <div className="booking-details__vehicle-specs">
                     <div className="booking-details__spec-item">
                       <span className="booking-details__spec-label">Mức pin</span>
                       <strong className="booking-details__spec-value">
-                        {booking.vehicle?.batteryLevel ?? 0}%
+                        {contract.vehicle?.batteryLevel ?? 0}%
                       </strong>
                     </div>
                     <div className="booking-details__spec-item">
                       <span className="booking-details__spec-label">Trạng thái</span>
                       <strong className="booking-details__spec-value">
-                        {booking.vehicle?.status || '—'}
+                        {contract.vehicle?.status || '—'}
                       </strong>
                     </div>
                     <div className="booking-details__spec-item">
                       <span className="booking-details__spec-label">Số km</span>
                       <strong className="booking-details__spec-value">
-                        {booking.vehicle?.mileage ? `${booking.vehicle.mileage.toLocaleString('vi-VN')} km` : '—'}
+                        {contract.vehicle?.mileage ? `${contract.vehicle.mileage.toLocaleString('vi-VN')} km` : '—'}
                       </strong>
                     </div>
-                    {booking.vehicle?.model?.vehicleType && (
+                    {contract.vehicle?.model?.vehicleType && (
                       <div className="booking-details__spec-item">
                         <span className="booking-details__spec-label">Loại xe</span>
                         <strong className="booking-details__spec-value">
-                          {booking.vehicle.model.vehicleType}
+                          {contract.vehicle.model.vehicleType}
                         </strong>
                       </div>
                     )}
@@ -225,27 +250,27 @@ const BookingDetailsPage = () => {
             </section>
 
             <section className="booking-details__trip">
-              <h2>Thông tin chuyến đi</h2>
+              <h2>Thông tin hành trình</h2>
               <div className="booking-details__trip-grid">
                 <div className="booking-details__trip-card">
                   <span className="booking-details__trip-label">Trạm nhận xe</span>
-                  <strong className="booking-details__trip-value">{booking.station?.name || '—'}</strong>
-                  <p className="booking-details__trip-detail">{booking.station?.address || '—'}</p>
+                  <strong className="booking-details__trip-value">{contract.station?.name || '—'}</strong>
+                  <p className="booking-details__trip-detail">{contract.station?.address || '—'}</p>
                 </div>
                 <div className="booking-details__trip-card">
                   <span className="booking-details__trip-label">Thời gian nhận</span>
-                  <strong className="booking-details__trip-value">{formatDate(booking.startTime)}</strong>
-                  <p className="booking-details__trip-detail">Bắt đầu chuyến đi</p>
+                  <strong className="booking-details__trip-value">{formatDate(contract.startTime)}</strong>
+                  <p className="booking-details__trip-detail">Bắt đầu hợp đồng</p>
                 </div>
                 <div className="booking-details__trip-card">
                   <span className="booking-details__trip-label">Thời gian trả</span>
-                  <strong className="booking-details__trip-value">{formatDate(booking.endTime)}</strong>
-                  <p className="booking-details__trip-detail">Kết thúc chuyến đi</p>
+                  <strong className="booking-details__trip-value">{formatDate(contract.endTime)}</strong>
+                  <p className="booking-details__trip-detail">Kết thúc hợp đồng</p>
                 </div>
                 <div className="booking-details__trip-card">
                   <span className="booking-details__trip-label">Thời lượng</span>
                   <strong className="booking-details__trip-value">
-                    {calculateDuration(booking.startTime, booking.endTime)}
+                    {calculateDuration(contract.startTime, contract.endTime)}
                   </strong>
                   <p className="booking-details__trip-detail">Tổng thời gian thuê</p>
                 </div>
@@ -258,19 +283,19 @@ const BookingDetailsPage = () => {
                 <div className="booking-details__payment-row">
                   <span>Giá thuê/ngày</span>
                   <strong>
-                    {booking.totalPrice && booking.startTime && booking.endTime
-                      ? `${Math.round(booking.totalPrice / Math.max(Math.ceil((new Date(booking.endTime) - new Date(booking.startTime)) / (1000 * 60 * 60 * 24)), 1)).toLocaleString('vi-VN')} ₫`
+                    {contract.totalPrice && contract.startTime && contract.endTime
+                      ? `${Math.round(Number(contract.totalPrice) / Math.max(Math.ceil((new Date(contract.endTime) - new Date(contract.startTime)) / (1000 * 60 * 60 * 24)), 1)).toLocaleString('vi-VN')} ₫`
                       : '—'}
                   </strong>
                 </div>
                 <div className="booking-details__payment-row">
                   <span>Thời lượng</span>
-                  <strong>{calculateDuration(booking.startTime, booking.endTime)}</strong>
+                  <strong>{calculateDuration(contract.startTime, contract.endTime)}</strong>
                 </div>
                 <div className="booking-details__payment-divider" />
                 <div className="booking-details__payment-row booking-details__payment-row--total">
                   <span>Tổng chi phí</span>
-                  <strong>{booking.totalPrice ? `${booking.totalPrice.toLocaleString('vi-VN')} ₫` : '—'}</strong>
+                  <strong>{contract.totalPrice ? `${Number(contract.totalPrice).toLocaleString('vi-VN')} ₫` : '—'}</strong>
                 </div>
               </div>
             </section>
@@ -278,11 +303,11 @@ const BookingDetailsPage = () => {
 
           <aside className="booking-details__sidebar">
             <div className="booking-details__sidebar-card">
-              <h3>Thông tin booking</h3>
+              <h3>Thông tin hợp đồng</h3>
               <div className="booking-details__info-list">
                 <div className="booking-details__info-item">
-                  <span>Mã booking</span>
-                  <strong>#{booking.bookingId}</strong>
+                  <span>Mã hợp đồng</span>
+                  <strong>#{contract.contractId}</strong>
                 </div>
                 <div className="booking-details__info-item">
                   <span>Trạng thái</span>
@@ -290,7 +315,11 @@ const BookingDetailsPage = () => {
                 </div>
                 <div className="booking-details__info-item">
                   <span>Ngày tạo</span>
-                  <strong>{formatDate(booking.createdAt || booking.bookingDate)}</strong>
+                  <strong>{formatDate(contract.createdAt)}</strong>
+                </div>
+                <div className="booking-details__info-item">
+                  <span>Ký điện tử</span>
+                  <strong>{contract.signedAt ? formatDate(contract.signedAt) : 'Chưa ký'}</strong>
                 </div>
               </div>
             </div>
@@ -298,18 +327,33 @@ const BookingDetailsPage = () => {
             <div className="booking-details__sidebar-card">
               <h3>Hành động</h3>
               <div className="booking-details__actions">
-                {booking.bookingStatus === 'COMPLETED' && !booking.settled && (
-                  <Link to={`/bookings/${id}/settlement`} className="btn btn-primary w-100">
-                    Thanh toán cuối cùng
+                {contract.status === 'COMPLETED' && !settled && (
+                  <Link to={`/contracts/${id}/settlement`} className="btn btn-primary w-100">
+                    Thanh toán & quyết toán
                   </Link>
                 )}
-                {booking.bookingStatus === 'PENDING' && (
-                  <Link to={`/bookings/${id}/modify`} className="btn btn-outline-primary w-100">
-                    Chỉnh sửa booking
-                  </Link>
+                {contract.status === 'COMPLETED' && settled && (
+                  <div className="alert alert-success py-2 text-center mb-0" role="status">
+                    ✓ Hợp đồng đã thanh toán đủ
+                  </div>
                 )}
-                <Link to="/bookings/history" className="btn btn-outline-secondary w-100">
-                  Quay lại lịch sử
+                {contract.status === 'PENDING' && (
+                  <>
+                    <Link to={`/contracts/${id}/modify`} className="btn btn-outline-primary w-100">
+                      Chỉnh sửa hợp đồng
+                    </Link>
+                    <button
+                      type="button"
+                      className="btn btn-outline-danger w-100"
+                      onClick={handleCancelContract}
+                      disabled={cancelling}
+                    >
+                      {cancelling ? 'Đang hủy...' : 'Hủy hợp đồng'}
+                    </button>
+                  </>
+                )}
+                <Link to="/contracts/history" className="btn btn-outline-secondary w-100">
+                  Quay lại danh sách
                 </Link>
               </div>
             </div>

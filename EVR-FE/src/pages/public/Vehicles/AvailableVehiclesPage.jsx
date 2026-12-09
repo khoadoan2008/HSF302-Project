@@ -8,12 +8,12 @@ import ErrorMessage from '@components/common/ErrorMessage';
 import './AvailableVehiclesPage.css';
 
 const MODEL_IMAGE_MAP = {
-  urban: '/images/models/urban-compact.svg',
-  executive: '/images/models/executive-sedan.svg',
-  adventure: '/images/models/adventure-suv.svg',
-  suv: '/images/models/adventure-suv.svg',
-  sedan: '/images/models/executive-sedan.svg',
-  compact: '/images/models/urban-compact.svg',
+  urban: '/images/vehicles/urban-compact.svg',
+  executive: '/images/vehicles/executive-sedan.svg',
+  adventure: '/images/vehicles/adventure-suv.svg',
+  suv: '/images/vehicles/adventure-suv.svg',
+  sedan: '/images/vehicles/executive-sedan.svg',
+  compact: '/images/vehicles/urban-compact.svg',
 };
 
 const NORMALIZE_MODEL_IMAGE = (rawPath) => {
@@ -222,10 +222,10 @@ const AvailableVehiclesPage = () => {
                 sạc đầy theo tiêu chuẩn EVR.
               </p>
               <div className="vehicles-hero__cta">
-                <Link to="/vehicles/search" className="btn btn-light btn-lg">
+                <Link to="/vehicles/search" className="btn btn-outline-primary btn-lg">
                   Tìm kiếm nâng cao
                 </Link>
-                <Link to="/bookings/create" className="btn btn-outline-light btn-lg">
+                <Link to="/contracts/create" className="btn btn-primary btn-lg">
                   Đặt xe ngay
                 </Link>
               </div>
@@ -290,7 +290,7 @@ const AvailableVehiclesPage = () => {
               </div>
             ) : (
               <div className="vehicles-grid">
-                {filteredVehicles.map((vehicle, index) => {
+                {filteredVehicles.map((vehicle) => {
                   const batteryLevel = vehicle.batteryLevel ?? 0;
                   const batteryTone = getBatteryTone(batteryLevel);
                   const image = getModelImage(vehicle);
@@ -307,10 +307,6 @@ const AvailableVehiclesPage = () => {
                               : batteryTone === 'low'
                                 ? 'Nên sạc trước chuyến'
                                 : 'Cần sạc'}
-                            ? 'Thích hợp đô thị'
-                            : batteryTone === 'low'
-                            ? 'Nên sạc trước chuyến'
-                            : 'Cần sạc'}
                         </span>
                       </div>
 
@@ -339,19 +335,19 @@ const AvailableVehiclesPage = () => {
                           <div>
                             <dt>Trạng thái</dt>
                             <dd>
-                              <span className="badge bg-success">{vehicle.status || 'Available'}</span>
+                              <span className="badge text-bg-success">{vehicle.status || 'Available'}</span>
                             </dd>
                           </div>
                         </dl>
                       </div>
 
                       <footer className="vehicle-card__footer">
-                        <Link to={`/vehicles/${vehicle.vehicleId}`} className="btn btn-primary">
+                        <Link to={`/vehicles/${vehicle.vehicleId}`} className="btn btn-outline-primary">
                           Xem chi tiết
                         </Link>
                         <Link
-                          to={`/bookings/create?vehicleId=${vehicle.vehicleId}`}
-                          className="btn btn-outline-primary"
+                          to={`/contracts/create?vehicleId=${vehicle.vehicleId}`}
+                          className="btn btn-primary"
                         >
                           Đặt xe nhanh
                         </Link>

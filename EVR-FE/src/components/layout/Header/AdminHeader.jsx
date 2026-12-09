@@ -19,6 +19,7 @@ const AdminHeader = ({ sidebarCollapsed, onToggleSidebar }) => {
           type="button"
           className="admin-header__toggle"
           onClick={onToggleSidebar}
+          aria-expanded={!sidebarCollapsed}
           aria-label={sidebarCollapsed ? 'Mở thanh điều hướng' : 'Thu gọn thanh điều hướng'}
         >
           <span />

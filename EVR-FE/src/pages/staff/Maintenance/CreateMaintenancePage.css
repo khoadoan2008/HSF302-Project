@@ -15,8 +15,8 @@
   background: linear-gradient(135deg, rgba(245, 249, 255, 0.95), rgba(225, 238, 255, 0.9));
   border-radius: 24px;
   padding: 2.4rem;
-  border: 1px solid rgba(15, 40, 80, 0.12);
-  box-shadow: 0 8px 24px rgba(15, 40, 80, 0.12);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 8px 24px rgba(10, 37, 64, 0.08);
 }
 
 .create-maintenance__eyebrow {
@@ -27,7 +27,7 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-size: 0.8rem;
-  color: #0a2540;
+  color: var(--evr-text);
   margin-bottom: 0.5rem;
   font-weight: 600;
 }
@@ -35,23 +35,23 @@
 .create-maintenance__hero h1 {
   margin: 0.8rem 0 0.5rem;
   font-size: clamp(2rem, 3vw, 2.4rem);
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 700;
 }
 
 .create-maintenance__hero p {
   margin: 0;
-  color: rgba(10, 37, 64, 0.8);
+  color: var(--evr-muted);
   max-width: 520px;
   font-size: 1rem;
 }
 
 .create-maintenance__content {
-  background: #ffffff;
+  background: var(--evr-surface);
   border-radius: 24px;
   padding: 2.4rem;
-  border: 1px solid rgba(15, 40, 80, 0.12);
-  box-shadow: 0 4px 12px rgba(15, 40, 80, 0.08);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 4px 12px rgba(10, 37, 64, 0.08);
 }
 
 .create-maintenance__form {
@@ -70,9 +70,9 @@
   flex-direction: column;
   gap: 1rem;
   padding: 1.5rem;
-  background: rgba(245, 249, 255, 0.5);
+  background: var(--evr-surface);
   border-radius: 16px;
-  border: 1px solid rgba(15, 40, 80, 0.12);
+  border: 1px solid var(--evr-border);
 }
 
 .create-maintenance__form-section--full {
@@ -82,51 +82,51 @@
 .create-maintenance__form-section h2 {
   margin: 0;
   font-size: 1.25rem;
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 600;
 }
 
 .create-maintenance__form .form-label {
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 600;
 }
 
 .create-maintenance__form .form-control,
 .create-maintenance__form .form-select {
-  background: #ffffff;
-  border: 1px solid rgba(15, 40, 80, 0.2);
-  color: #0a2540;
+  background: var(--evr-surface);
+  border: 1px solid var(--evr-input-border);
+  color: var(--evr-text);
 }
 
 .create-maintenance__form .form-control:focus,
 .create-maintenance__form .form-select:focus {
-  background: #ffffff;
-  border-color: rgba(0, 209, 255, 0.5);
-  color: #0a2540;
-  box-shadow: 0 0 0 3px rgba(0, 209, 255, 0.2);
+  background: var(--evr-surface);
+  border-color: var(--evr-primary);
+  color: var(--evr-text);
+  box-shadow: 0 0 0 3px var(--evr-focus);
 }
 
 .create-maintenance__form .form-control::placeholder {
-  color: rgba(10, 37, 64, 0.5);
+  color: var(--evr-muted);
 }
 
 .create-maintenance__form .form-text {
-  color: rgba(10, 37, 64, 0.7);
+  color: var(--evr-muted);
   font-size: 0.9rem;
 }
 
 .create-maintenance__vehicle-preview {
   grid-column: 1 / -1;
   padding: 1.5rem;
-  background: rgba(245, 249, 255, 0.5);
+  background: var(--evr-surface);
   border-radius: 16px;
-  border: 1px solid rgba(15, 40, 80, 0.12);
+  border: 1px solid var(--evr-border);
 }
 
 .create-maintenance__vehicle-preview h3 {
   margin: 0 0 1rem;
   font-size: 1.1rem;
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 600;
 }
 
@@ -142,8 +142,8 @@
   aspect-ratio: 4/3;
   border-radius: 12px;
   overflow: hidden;
-  background: linear-gradient(135deg, rgba(0, 209, 255, 0.08), rgba(21, 255, 179, 0.06));
-  border: 1px solid rgba(15, 40, 80, 0.12);
+  background: var(--evr-hero);
+  border: 1px solid var(--evr-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -165,13 +165,13 @@
 .create-maintenance__vehicle-info h4 {
   margin: 0;
   font-size: 1.5rem;
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 700;
 }
 
 .create-maintenance__vehicle-info p {
   margin: 0;
-  color: rgba(10, 37, 64, 0.8);
+  color: var(--evr-muted);
   font-size: 0.95rem;
 }
 
@@ -186,22 +186,22 @@
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.75rem;
-  background: #ffffff;
+  background: var(--evr-surface);
   border-radius: 8px;
-  border: 1px solid rgba(15, 40, 80, 0.1);
+  border: 1px solid var(--evr-border);
 }
 
 .create-maintenance__vehicle-specs span {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: rgba(10, 37, 64, 0.7);
+  color: var(--evr-muted);
   font-weight: 600;
 }
 
 .create-maintenance__vehicle-specs strong {
   font-size: 1.1rem;
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 700;
 }
 
@@ -210,7 +210,7 @@
   gap: 1rem;
   flex-wrap: wrap;
   padding-top: 1rem;
-  border-top: 1px solid rgba(15, 40, 80, 0.12);
+  border-top: 1px solid var(--evr-border);
 }
 
 .create-maintenance__actions .btn {
@@ -221,23 +221,23 @@
 }
 
 .create-maintenance__actions .btn-primary {
-  background: linear-gradient(135deg, #00d1ff 0%, #15ffb3 100%);
-  color: #0a2540;
+  background: var(--evr-primary);
+  color: var(--evr-on-primary);
   border: none;
 }
 
 .create-maintenance__actions .btn-primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 209, 255, 0.3);
+  box-shadow: 0 4px 12px rgba(10, 37, 64, 0.12);
 }
 
-.create-maintenance__actions .btn-outline-light {
+.create-maintenance__actions .btn-outline-secondary {
   border: 1.5px solid rgba(15, 40, 80, 0.3);
-  color: #0a2540;
+  color: var(--evr-text);
   background: transparent;
 }
 
-.create-maintenance__actions .btn-outline-light:hover {
+.create-maintenance__actions .btn-outline-secondary:hover {
   background: rgba(15, 40, 80, 0.08);
 }
 

@@ -19,18 +19,8 @@ const DemandForecastPage = () => {
       try {
         const data = await stationService.getStations();
         setStations(Array.isArray(data) ? data : []);
-      } catch (err) {
+      } catch {
         setError('Không thể tải danh sách trạm.');
-      }
-
-      try {
-        const forecastData = await adminService.getDemandForecast(null);
-        setForecast(forecastData || null);
-      } catch (err) {
-        setError((prev) => prev ?? 'Không thể tải dự báo nhu cầu.');
-        setForecast(null);
-      } finally {
-        setLoading(false);
       }
     };
 
@@ -54,9 +44,7 @@ const DemandForecastPage = () => {
       }
     };
 
-    if (stationId !== '') {
-      fetchForecast();
-    }
+    fetchForecast();
   }, [stationId]);
 
   const handleStationChange = (event) => {

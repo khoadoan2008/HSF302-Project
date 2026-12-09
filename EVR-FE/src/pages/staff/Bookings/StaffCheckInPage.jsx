@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import StaffLayout from '@components/layout/StaffLayout/StaffLayout';
-import { bookingService } from '@services/booking.service';
+import { contractService } from '@services/contract.service';
 import { useAuth } from '@contexts/AuthContext';
 import LoadingSpinner from '@components/common/LoadingSpinner';
 import ErrorMessage from '@components/common/ErrorMessage';
@@ -25,10 +25,10 @@ const StaffCheckInPage = () => {
   useEffect(() => {
     const fetchBooking = async () => {
       try {
-        const data = await bookingService.getBooking(id);
+        const data = await contractService.getContract(id);
         setBooking(data);
       } catch (err) {
-        setError(err.response?.data?.message || 'Không thể tải thông tin booking.');
+        setError(err.response?.data?.message || 'Không thể tải thông tin hợp đồng.');
       } finally {
         setLoading(false);
       }
@@ -43,10 +43,11 @@ const StaffCheckInPage = () => {
     setProcessing(true);
 
     try {
-      await bookingService.checkIn(id, user.userId, { userId: user.userId });
-      setSuccess('Check-in thành công. Hãy bàn giao chìa khóa cho khách.');
+      const updated = await contractService.checkIn(id, user.userId, { userId: user.userId });
+      if (updated) setBooking(updated);
+      setSuccess('Kích hoạt hợp đồng & bàn giao xe thành công.');
       setTimeout(() => {
-        navigate('/staff/bookings/check-in');
+        navigate('/staff/contracts/check-in');
       }, 1400);
     } catch (err) {
       setError(err.response?.data?.message || 'Không thể hoàn tất check-in.');
@@ -66,13 +67,14 @@ const StaffCheckInPage = () => {
     setDenying(true);
 
     try {
-      await bookingService.denyBooking(id, user.userId, denyReason);
-      setSuccess('Đã từ chối booking thành công. Khách hàng sẽ nhận được thông báo qua email.');
+      const updated = await contractService.denyContract(id, user.userId, denyReason);
+      if (updated) setBooking(updated);
+      setSuccess('Đã từ chối hợp đồng thành công. Khách hàng sẽ nhận được thông báo qua email.');
       setTimeout(() => {
-        navigate('/staff/bookings/check-in');
+        navigate('/staff/contracts/check-in');
       }, 1400);
     } catch (err) {
-      setError(err.response?.data?.message || 'Không thể từ chối booking.');
+      setError(err.response?.data?.message || 'Không thể từ chối hợp đồng.');
     } finally {
       setDenying(false);
       setShowDenyModal(false);
@@ -85,8 +87,8 @@ const StaffCheckInPage = () => {
       <div className="staff-checkin">
         <section className="staff-checkin__hero">
           <div>
-            <span>Check-in khách hàng</span>
-            <h1>Booking #{id}</h1>
+            <span>Bàn giao xe (Hợp đồng)</span>
+            <h1>Hợp đồng #{id}</h1>
             <p>Xác nhận thông tin, kiểm tra tình trạng xe và hoàn thành thủ tục nhận xe.</p>
           </div>
         </section>
@@ -159,7 +161,7 @@ const StaffCheckInPage = () => {
                 </div>
                 <div>
                   <dt>Trạng thái hiện tại</dt>
-                  <dd>{booking.bookingStatus}</dd>
+                  <dd>{booking.status}</dd>
                 </div>
               </dl>
             </article>
@@ -169,32 +171,32 @@ const StaffCheckInPage = () => {
         {!loading && booking ? (
           <>
             <div className="staff-checkin__actions">
-              {booking.bookingStatus === 'PENDING' && (
+              {booking.status === 'PENDING' && (
                 <>
                   <button type="button" className="btn btn-primary" onClick={handleCheckIn} disabled={processing || denying}>
-                    {processing ? <LoadingSpinner size="sm" /> : 'Hoàn tất check-in'}
+                    {processing ? <LoadingSpinner size="sm" /> : 'Kích hoạt hợp đồng & Giao xe'}
                   </button>
-                  <button 
-                    type="button" 
-                    className="btn btn-danger" 
-                    onClick={() => setShowDenyModal(true)} 
+                  <button
+                    type="button"
+                    className="btn btn-danger"
+                    onClick={() => setShowDenyModal(true)}
                     disabled={processing || denying}
                   >
-                    Từ chối booking
+                    Từ chối hợp đồng
                   </button>
                 </>
               )}
-              {booking.bookingStatus === 'CONFIRMED' && (
+              {booking.status === 'ACTIVE' && (
                 <button type="button" className="btn btn-primary" disabled>
-                  Đã check-in
+                  Đã bàn giao (ACTIVE)
                 </button>
               )}
-              {booking.bookingStatus === 'DENIED' && (
+              {booking.status === 'DENIED' && (
                 <button type="button" className="btn btn-danger" disabled>
                   Đã từ chối
                 </button>
               )}
-              <button type="button" className="btn btn-outline-light" onClick={() => navigate(-1)}>
+              <button type="button" className="btn btn-outline-secondary" onClick={() => navigate(-1)}>
                 Quay lại
               </button>
             </div>
@@ -222,7 +224,7 @@ const StaffCheckInPage = () => {
                     </button>
                     <button 
                       type="button" 
-                      className="btn btn-outline-light" 
+                      className="btn btn-outline-secondary"
                       onClick={() => {
                         setShowDenyModal(false);
                         setDenyReason('');

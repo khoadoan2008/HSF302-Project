@@ -11,10 +11,10 @@
   gap: 1.5rem;
   padding: 1rem 1.25rem;
   border-radius: 12px;
-  background: linear-gradient(135deg, rgba(15, 24, 48, 0.95), rgba(10, 18, 36, 0.92));
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 4px 16px rgba(7, 16, 32, 0.3);
-  color: #eaf4ff;
+  background: var(--evr-hero);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 4px 16px rgba(10, 37, 64, 0.12);
+  color: var(--evr-text);
 }
 
 .staff-queue__hero > div {
@@ -28,11 +28,11 @@
   display: inline-block;
   padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--evr-blue-tint);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   font-size: 0.65rem;
-  color: rgba(255, 255, 255, 0.76);
+  color: var(--evr-muted);
   white-space: nowrap;
 }
 
@@ -45,7 +45,7 @@
 
 .staff-queue__hero p {
   margin: 0;
-  color: rgba(234, 244, 255, 0.78);
+  color: var(--evr-muted);
   font-size: 0.85rem;
   line-height: 1.4;
   white-space: nowrap;
@@ -61,7 +61,7 @@
 .staff-queue__hero-meta div {
   border-radius: 12px;
   padding: 0.9rem 1.2rem;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--evr-surface);
   display: grid;
   gap: 0.25rem;
 }
@@ -70,7 +70,7 @@
   font-size: 0.7rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(234, 244, 255, 0.72);
+  color: var(--evr-muted);
 }
 
 .staff-queue__hero-meta strong {
@@ -84,17 +84,17 @@
   align-items: center;
   min-height: 180px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: var(--evr-surface);
+  border: 1px solid var(--evr-border);
 }
 
 .staff-queue__empty {
   text-align: center;
   border-radius: 16px;
   padding: 2rem 1.5rem;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px dashed rgba(255, 255, 255, 0.2);
-  color: rgba(234, 244, 255, 0.84);
+  background: var(--evr-surface);
+  border: 1px dashed var(--evr-border);
+  color: var(--evr-muted);
   display: grid;
   gap: 0.6rem;
 }
@@ -105,22 +105,22 @@
 
 .staff-queue__table {
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(7, 14, 28, 0.78);
-  box-shadow: 0 8px 24px rgba(7, 16, 32, 0.35);
+  border: 1px solid var(--evr-border);
+  background: var(--evr-surface);
+  box-shadow: 0 8px 24px rgba(10, 37, 64, 0.12);
   overflow: hidden;
 }
 
 .staff-queue__table table {
   width: 100%;
   border-collapse: collapse;
-  color: #f5f8ff;
+  color: var(--evr-text);
 }
 
 .staff-queue__table select {
-  background: rgba(255, 255, 255, 0.1);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: var(--evr-surface);
+  color: var(--evr-text);
+  border: 1px solid var(--evr-input-border);
   border-radius: 6px;
   padding: 0.35rem 0.5rem;
   font-size: 0.8rem;
@@ -128,13 +128,13 @@
 
 .staff-queue__table select:focus {
   outline: none;
-  border-color: rgba(0, 209, 255, 0.5);
-  box-shadow: 0 0 0 2px rgba(0, 209, 255, 0.2);
+  border-color: var(--evr-primary);
+  box-shadow: 0 0 0 2px var(--evr-focus);
 }
 
 .staff-queue__table option {
-  background: #0a2540;
-  color: #ffffff;
+  background: var(--evr-surface);
+  color: var(--evr-text);
 }
 
 .staff-queue__table th,
@@ -147,16 +147,16 @@
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: rgba(234, 244, 255, 0.65);
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--evr-muted);
+  background: var(--evr-blue-tint);
 }
 
 .staff-queue__table tbody tr:nth-child(odd) {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--evr-blue-tint);
 }
 
 .staff-queue__table tbody tr:hover {
-  background: rgba(0, 186, 255, 0.12);
+  background: var(--evr-blue-tint);
 }
 
 .staff-queue__cell {
@@ -166,7 +166,7 @@
 }
 
 .staff-queue__cell small {
-  color: rgba(234, 244, 255, 0.65);
+  color: var(--evr-muted);
   font-size: 0.8rem;
 }
 
@@ -184,32 +184,32 @@
 
 .staff-queue__badge--pending {
   background: rgba(255, 196, 0, 0.16);
-  color: #ffc400;
+  color: var(--evr-warning);
 }
 
 .staff-queue__badge--return {
   background: rgba(0, 209, 135, 0.16);
-  color: #00d187;
+  color: var(--evr-success);
 }
 
 .staff-queue__badge--denied {
   background: rgba(220, 53, 69, 0.16);
-  color: #dc3545;
+  color: var(--evr-danger);
 }
 
 .staff-queue__badge--confirmed {
   background: rgba(0, 123, 255, 0.16);
-  color: #007bff;
+  color: var(--evr-info);
 }
 
 .staff-queue__badge--completed {
   background: rgba(40, 167, 69, 0.16);
-  color: #28a745;
+  color: var(--evr-success);
 }
 
 .staff-queue__badge--cancelled {
   background: rgba(108, 117, 125, 0.16);
-  color: #6c757d;
+  color: var(--evr-muted);
 }
 
 /* Deny Modal Styles */
@@ -228,25 +228,25 @@
 }
 
 .staff-queue__modal {
-  background: rgba(10, 37, 64, 0.98);
+  background: var(--evr-surface);
   border-radius: 16px;
   padding: 1.5rem;
   max-width: 500px;
   width: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 16px 32px rgba(4, 10, 22, 0.35);
-  color: #eaf4ff;
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 16px 32px rgba(10, 37, 64, 0.12);
+  color: var(--evr-text);
 }
 
 .staff-queue__modal h3 {
   margin: 0 0 0.75rem 0;
   font-size: 1.25rem;
-  color: #eaf4ff;
+  color: var(--evr-text);
 }
 
 .staff-queue__modal p {
   margin: 0 0 1rem 0;
-  color: rgba(234, 244, 255, 0.75);
+  color: var(--evr-muted);
   font-size: 0.9rem;
 }
 
@@ -254,9 +254,9 @@
   width: 100%;
   padding: 0.75rem;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  border: 1px solid var(--evr-input-border);
+  background: var(--evr-surface);
+  color: var(--evr-text);
   font-family: inherit;
   font-size: 0.9rem;
   resize: vertical;
@@ -266,8 +266,8 @@
 
 .staff-queue__reason-input:focus {
   outline: none;
-  border-color: rgba(255, 255, 255, 0.4);
-  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--evr-input-border);
+  background: var(--evr-blue-tint);
 }
 
 .staff-queue__reason-input:disabled {
@@ -276,7 +276,7 @@
 }
 
 .staff-queue__reason-input::placeholder {
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--evr-muted);
 }
 
 .staff-queue__modal-error {
@@ -301,7 +301,7 @@
 
 .staff-queue__modal-actions .btn-danger {
   background: #dc3545;
-  color: #fff;
+  color: var(--evr-on-primary);
 }
 
 .staff-queue__modal-actions .btn-danger:hover:not(:disabled) {
@@ -313,18 +313,18 @@
   cursor: not-allowed;
 }
 
-.staff-queue__modal-actions .btn-outline-light {
+.staff-queue__modal-actions .btn-outline-secondary {
   background: transparent;
-  color: rgba(234, 244, 255, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: var(--evr-muted);
+  border: 1px solid var(--evr-input-border);
 }
 
-.staff-queue__modal-actions .btn-outline-light:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.1);
-  border-color: rgba(255, 255, 255, 0.5);
+.staff-queue__modal-actions .btn-outline-secondary:hover:not(:disabled) {
+  background: var(--evr-blue-tint);
+  border-color: var(--evr-border);
 }
 
-.staff-queue__modal-actions .btn-outline-light:disabled {
+.staff-queue__modal-actions .btn-outline-secondary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }

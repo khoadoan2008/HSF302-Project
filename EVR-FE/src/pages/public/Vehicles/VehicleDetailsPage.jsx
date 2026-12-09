@@ -57,13 +57,13 @@ const fallbackModelImage = (vehicle) => {
   const normalized = modelCode.toLowerCase().replace(/\s+/g, '');
 
   if (normalized.includes('urban') || normalized.includes('compact')) {
-    return '/images/models/urban-compact.svg';
+    return '/images/vehicles/urban-compact.svg';
   }
   if (normalized.includes('executive') || normalized.includes('sedan')) {
-    return '/images/models/executive-sedan.svg';
+    return '/images/vehicles/executive-sedan.svg';
   }
   if (normalized.includes('adventure') || normalized.includes('suv')) {
-    return '/images/models/adventure-suv.svg';
+    return '/images/vehicles/adventure-suv.svg';
   }
 
   return '/images/models/default-vehicle.svg';
@@ -99,7 +99,7 @@ const VehicleDetailsPage = () => {
     if (!user) {
       navigate('/login');
     } else {
-      navigate(`/bookings/create?vehicleId=${id}`);
+      navigate(`/contracts/create?vehicleId=${id}`);
     }
   };
 
@@ -264,10 +264,10 @@ const VehicleDetailsPage = () => {
                 <div className="vehicle-summary-auth">
                   <h4>Đăng nhập để đặt xe</h4>
                   <p>Hãy đăng nhập để lưu thông tin và kiểm tra lịch sử thuê xe của bạn.</p>
-                  <Link to="/login" className="btn btn-light w-100">
+                  <Link to="/login" className="btn btn-primary w-100">
                     Đăng nhập
                   </Link>
-                  <Link to="/register" className="btn btn-outline-light w-100 mt-2">
+                  <Link to="/register" className="btn btn-outline-secondary w-100 mt-2">
                     Đăng ký thành viên
                   </Link>
                 </div>

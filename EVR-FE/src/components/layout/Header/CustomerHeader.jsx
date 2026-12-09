@@ -35,8 +35,11 @@ const CustomerHeader = ({ onToggleSidebar, sidebarCollapsed }) => {
         </Link>
       </div>
       <div className="customer-header__right">
+        <Link to="/contracts/create" className="customer-header__action">
+          Thuê xe
+        </Link>
         <Link to="/bookings/create" className="customer-header__action">
-          Đặt xe
+          Đặt trạm sạc
         </Link>
         <Link to="/stations" className="customer-header__action">
           Trạm

@@ -11,13 +11,20 @@
 
 ## 🏗️ Kiến Trúc Tổng Quan
 
+> **Cập nhật nghiệp vụ (Domain Refactor):**
+> - **Thuê xe điện đi thẳng vào `Contract`** (`ContractController` → `ContractService` → `/api/contracts/**`, `/api/staff/contracts/**`), bỏ hoàn toàn bước `Booking` xe trung gian. `Deposit`, `VehicleConditionReport`, `Feedback`, `Complaint` gắn trực tiếp vào `ContractID`.
+> - **`Booking` dùng riêng cho Trạm sạc / Trụ sạc** (`ChargingPortController` + `BookingController` → `ChargingPortService` + `BookingService` → `/api/charging-ports/**`, `/api/bookings/**`, `/api/staff/bookings/queue`).
+> - **Bảng `Payment` hợp nhất** chứa `ContractID` (nullable), `BookingID` (nullable) và `PaymentType` (`RENTAL_CONTRACT` | `CHARGING_BOOKING`).
+
 Hệ thống EVR được xây dựng theo kiến trúc **Spring Boot MVC** với các lớp:
 
 ```
 ┌─────────────────────────────────────────┐
 │     Controller Layer (REST API)         │
 │  - AdminController                      │
-│  - BookingController                     │
+│  - ContractController (Direct Rental)   │
+│  - ChargingPortController               │
+│  - BookingController (Charging Station) │
 │  - UserController                        │
 │  - VehicleController                     │
 │  - StationController                     │
@@ -28,7 +35,9 @@ Hệ thống EVR được xây dựng theo kiến trúc **Spring Boot MVC** vớ
 ┌──────────────▼──────────────────────────┐
 │      Service Layer (Business Logic)    │
 │  - AdminService                         │
-│  - BookingService                       │
+│  - ContractService                      │
+│  - ChargingPortService                  │
+│  - BookingService (Charging Station)    │
 │  - UserService                          │
 │  - VehicleService                       │
 │  - StationService                       │

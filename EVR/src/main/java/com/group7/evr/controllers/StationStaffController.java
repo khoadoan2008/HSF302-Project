@@ -28,7 +28,7 @@ public class StationStaffController {
         return ResponseEntity.ok(
                 stationStaffService.signContract(
                         staffId,
-                        request.getBookingId(),
+                        request.getContractId(),
                         request.getRenterSignature(),
                         request.getStaffSignature()
                 )
@@ -42,7 +42,7 @@ public class StationStaffController {
 
     @Data
     public static class SignContractRequest {
-        private Integer bookingId;
+        private Integer contractId;
         private String renterSignature;
         private String staffSignature;
     }

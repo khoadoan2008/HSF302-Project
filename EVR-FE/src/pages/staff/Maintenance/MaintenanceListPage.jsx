@@ -38,9 +38,9 @@ const normalizeModelImage = (rawPath) => {
 const fallbackModelImage = (vehicle) => {
   const modelCode = vehicle?.model?.modelName || vehicle?.model?.vehicleType || vehicle?.model?.brand || '';
   const normalized = modelCode.toLowerCase().replace(/\s+/g, '');
-  if (normalized.includes('urban') || normalized.includes('compact')) return '/images/models/urban-compact.svg';
-  if (normalized.includes('executive') || normalized.includes('sedan')) return '/images/models/executive-sedan.svg';
-  if (normalized.includes('adventure') || normalized.includes('suv')) return '/images/models/adventure-suv.svg';
+  if (normalized.includes('urban') || normalized.includes('compact')) return '/images/vehicles/urban-compact.svg';
+  if (normalized.includes('executive') || normalized.includes('sedan')) return '/images/vehicles/executive-sedan.svg';
+  if (normalized.includes('adventure') || normalized.includes('suv')) return '/images/vehicles/adventure-suv.svg';
   return '/images/models/default-vehicle.svg';
 };
 

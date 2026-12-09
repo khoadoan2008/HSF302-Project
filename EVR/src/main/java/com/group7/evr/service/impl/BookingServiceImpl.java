@@ -1,505 +1,459 @@
 package com.group7.evr.service.impl;
 
-import com.group7.evr.entity.Booking;
-import com.group7.evr.entity.Station;
-import com.group7.evr.entity.User;
-import com.group7.evr.entity.Vehicle;
-import com.group7.evr.enums.BookingStatus;
-import com.group7.evr.enums.UserRole;
-import com.group7.evr.enums.VehicleStatus;
-import com.group7.evr.repository.BookingRepository;
-import com.group7.evr.repository.ContractRepository;
-import com.group7.evr.repository.StationRepository;
-import com.group7.evr.repository.VehicleRepository;
+import com.group7.evr.entity.*;
+import com.group7.evr.enums.*;
+import com.group7.evr.repository.*;
 import com.group7.evr.service.BookingService;
+import com.group7.evr.service.ChargingPortService;
 import com.group7.evr.service.EmailService;
 import com.group7.evr.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
-import java.util.stream.Collectors;
 
+/**
+ * Charging Station Booking Service.
+ * Handles reserving ChargingPorts, preventing overlapping bookings with PESSIMISTIC_WRITE lock,
+ * staff charging session check-in/checkout with hybrid pricing (slot + kWh + idle fee),
+ * unified Payment creation (PaymentType.CHARGING_BOOKING), and charging revenue analytics.
+ */
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class BookingServiceImpl implements BookingService {
-    public static final long TURNOVER_BUFFER_MINUTES = 30L;
-    private static final DateTimeFormatter SLOT_FORMATTER =
-            DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
-    private static final Set<BookingStatus> ACTIVE_STATUSES =
-            Set.of(BookingStatus.PENDING, BookingStatus.CONFIRMED);
-    private static final BigDecimal DEFAULT_BASE_PRICE = new BigDecimal("250000");
+
+    private static final long MIN_DURATION_MINUTES = 30L;
+    private static final long MAX_DURATION_MINUTES = 480L; // 8 hours
+    private static final long IDLE_GRACE_MINUTES = 15L;
+    private static final long CANCEL_DEADLINE_MINUTES = 30L;
+    private static final DateTimeFormatter SLOT_FORMATTER = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
+    private static final Set<BookingStatus> OVERLAP_STATUSES =
+            Set.of(BookingStatus.PENDING, BookingStatus.CONFIRMED, BookingStatus.CHARGING);
 
     private final BookingRepository bookingRepository;
-    private final VehicleRepository vehicleRepository;
-    private final UserService userService;
+    private final ChargingPortRepository chargingPortRepository;
     private final StationRepository stationRepository;
+    private final VehicleRepository vehicleRepository;
+    private final PaymentRepository paymentRepository;
+    private final ChargingPortService chargingPortService;
+    private final UserService userService;
     private final EmailService emailService;
-    private final ContractRepository contractRepository;
-
-    private String buildConflictMessage(List<Booking> conflicts) {
-        if (conflicts == null || conflicts.isEmpty()) {
-            return "Xe đã có lịch đặt trong khoảng thời gian này.";
-        }
-        Booking first = conflicts.get(0);
-        String start = first.getStartTime() != null ? first.getStartTime().format(SLOT_FORMATTER) : "N/A";
-        String end = first.getEndTime() != null ? first.getEndTime().format(SLOT_FORMATTER) : "N/A";
-        return String.format(
-                "Xe đã có lịch đặt trùng (bao gồm %d phút đệm bàn giao/sạc pin) với khung giờ %s - %s. Vui lòng chọn khung giờ khác.",
-                TURNOVER_BUFFER_MINUTES, start, end
-        );
-    }
-
-    private BigDecimal calculateRentalPrice(Vehicle vehicle, LocalDateTime start, LocalDateTime end) {
-        BigDecimal basePrice = Optional.ofNullable(vehicle.getModel())
-                .map(com.group7.evr.entity.Model::getBasePrice)
-                .filter(price -> price.compareTo(BigDecimal.ZERO) > 0)
-                .orElse(DEFAULT_BASE_PRICE);
-
-        long minutes = Duration.between(start, end).toMinutes();
-        long days = (long) Math.ceil(minutes / 1440.0);
-        days = Math.max(days, 1L);
-        return basePrice.multiply(BigDecimal.valueOf(days));
-    }
 
     @Override
-    public Booking createBooking(Booking booking, User user) {
-        if (booking.getStartTime() == null || booking.getEndTime() == null) {
-            throw new IllegalArgumentException("Thời gian nhận xe và trả xe không được để trống");
+    @Transactional
+    public Booking createChargingBooking(Integer userId, Integer stationId, Integer portId, Integer vehicleId,
+                                         String vehiclePlate, LocalDateTime startTime, LocalDateTime endTime, String notes) {
+        if (startTime == null || endTime == null) {
+            throw new IllegalArgumentException("Thời gian bắt đầu và kết thúc sạc không được để trống");
         }
-        if (!booking.getStartTime().isBefore(booking.getEndTime())) {
-            throw new IllegalArgumentException("Thời gian nhận xe phải trước thời gian trả xe");
+        if (!startTime.isBefore(endTime)) {
+            throw new IllegalArgumentException("Thời gian bắt đầu phải trước thời gian kết thúc");
         }
-        if (booking.getStartTime().isBefore(LocalDateTime.now().minusMinutes(5))) {
-            throw new IllegalArgumentException("Thời gian nhận xe không được nằm trong quá khứ");
+        if (startTime.isBefore(LocalDateTime.now().minusMinutes(5))) {
+            throw new IllegalArgumentException("Thời gian bắt đầu không được nằm trong quá khứ");
         }
-        if (booking.getVehicle() == null || booking.getVehicle().getVehicleId() == null) {
-            throw new IllegalArgumentException("Vui lòng chọn xe cần đặt");
+        long durationMinutes = Duration.between(startTime, endTime).toMinutes();
+        if (durationMinutes < MIN_DURATION_MINUTES || durationMinutes > MAX_DURATION_MINUTES) {
+            throw new IllegalArgumentException("Thời lượng đặt trụ sạc phải từ 30 phút đến 8 giờ");
         }
-
-        Vehicle vehicle = vehicleRepository.findById(booking.getVehicle().getVehicleId())
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy xe"));
-        Station vehicleStation = vehicle.getStation();
-        Station requestStation = booking.getStation();
-        if (vehicleStation == null && (requestStation == null || requestStation.getStationId() == null)) {
-            throw new IllegalArgumentException("Xe chưa được gán cho trạm nào");
-        }
-        if (vehicleStation != null && requestStation != null
-                && requestStation.getStationId() != null
-                && !vehicleStation.getStationId().equals(requestStation.getStationId())) {
-            throw new IllegalArgumentException("Xe không thuộc trạm đã chọn");
-        }
-        Station resolvedStation = vehicleStation != null ? vehicleStation : requestStation;
-        booking.setStation(resolvedStation);
-        booking.setVehicle(vehicle);
-
-        if (VehicleStatus.MAINTENANCE.equals(vehicle.getStatus())) {
-            throw new IllegalStateException("Xe hiện đang trong quá trình bảo trì");
+        if (portId == null) {
+            throw new IllegalArgumentException("Vui lòng chọn trụ sạc");
         }
 
-        List<Booking> conflicts = bookingRepository.findConflictingBookings(
-                vehicle.getVehicleId(),
-                booking.getStartTime().minusMinutes(TURNOVER_BUFFER_MINUTES),
-                booking.getEndTime().plusMinutes(TURNOVER_BUFFER_MINUTES),
-                ACTIVE_STATUSES
-        );
+        User user = userService.getUserById(userId);
+        // Acquire pessimistic write lock on ChargingPort to prevent concurrent double booking
+        ChargingPort port = chargingPortRepository.findByIdForUpdate(portId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy trụ sạc #" + portId));
 
-        if (!conflicts.isEmpty()) {
-            throw new IllegalStateException(buildConflictMessage(conflicts));
+        Station station = port.getStation();
+        if (station == null) {
+            throw new IllegalStateException("Trụ sạc chưa thuộc trạm nào");
+        }
+        if (stationId != null && !station.getStationId().equals(stationId)) {
+            throw new IllegalArgumentException("Trụ sạc không thuộc trạm đã chọn");
+        }
+        if (port.getStatus() == ChargingPortStatus.MAINTENANCE || port.getStatus() == ChargingPortStatus.OFFLINE) {
+            throw new IllegalStateException("Trụ sạc " + port.getPortCode() + " hiện đang bảo trì hoặc ngoại tuyến");
         }
 
+        validateOperatingHours(station, startTime, endTime);
+
+        List<Booking> overlaps = bookingRepository.findOverlappingPortBookings(portId, startTime, endTime, OVERLAP_STATUSES);
+        if (!overlaps.isEmpty()) {
+            Booking first = overlaps.get(0);
+            throw new IllegalStateException(String.format(
+                    "Trụ sạc %s đã có lịch đặt trong khung giờ %s - %s. Vui lòng chọn khung giờ khác.",
+                    port.getPortCode(),
+                    first.getStartTime().format(SLOT_FORMATTER),
+                    first.getEndTime().format(SLOT_FORMATTER)
+            ));
+        }
+
+        Vehicle linkedVehicle = null;
+        String resolvedPlate = vehiclePlate != null ? vehiclePlate.trim() : "";
+        if (vehicleId != null) {
+            linkedVehicle = vehicleRepository.findById(vehicleId)
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy xe #" + vehicleId));
+            if (resolvedPlate.isEmpty() && linkedVehicle.getPlateNumber() != null) {
+                resolvedPlate = linkedVehicle.getPlateNumber();
+            }
+        }
+        if (resolvedPlate.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng nhập biển số xe hoặc chọn xe đang thuê");
+        }
+
+        BigDecimal estimatedHours = BigDecimal.valueOf(durationMinutes)
+                .divide(BigDecimal.valueOf(60), 4, RoundingMode.HALF_UP);
+        BigDecimal estimatedPrice = port.getHourlyRate()
+                .multiply(estimatedHours)
+                .setScale(0, RoundingMode.HALF_UP);
+
+        Booking booking = new Booking();
         booking.setUser(user);
-        booking.setTotalPrice(calculateRentalPrice(vehicle, booking.getStartTime(), booking.getEndTime()));
-        Integer stationId = booking.getStation() != null ? booking.getStation().getStationId() : null;
-        if (stationId != null) {
-            booking.setStaff(userService.getPrimaryStaffForStation(stationId));
+        booking.setStation(station);
+        booking.setPort(port);
+        booking.setVehicle(linkedVehicle);
+        booking.setVehiclePlate(resolvedPlate.toUpperCase());
+        booking.setStartTime(startTime);
+        booking.setEndTime(endTime);
+        booking.setEstimatedPrice(estimatedPrice);
+        booking.setIdleFee(BigDecimal.ZERO);
+        booking.setBookingStatus(BookingStatus.CONFIRMED);
+        booking.setNotes(notes);
+        booking.setCreatedAt(LocalDateTime.now());
+
+        Booking saved = bookingRepository.save(booking);
+        userService.logAudit(user, "Created charging booking #" + saved.getBookingId() + " on port " + port.getPortCode());
+        try {
+            emailService.sendBookingConfirmation(saved);
+        } catch (Exception ex) {
+            log.warn("Failed to send charging booking confirmation email: {}", ex.getMessage());
         }
-        booking.setBookingStatus(BookingStatus.PENDING);
-        Booking savedBooking = bookingRepository.save(booking);
-        userService.logAudit(user, "Created booking " + savedBooking.getBookingId());
-        emailService.sendBookingConfirmation(savedBooking);
-        return savedBooking;
+        return saved;
+    }
+
+    private void validateOperatingHours(Station station, LocalDateTime startTime, LocalDateTime endTime) {
+        String hours = station.getOperatingHours();
+        if (hours == null || hours.isBlank() || hours.contains("24/7")) {
+            return;
+        }
+        String[] parts = hours.split("-");
+        if (parts.length != 2) return;
+        try {
+            LocalTime open = LocalTime.parse(parts[0].trim());
+            LocalTime close = LocalTime.parse(parts[1].trim());
+            if (startTime.toLocalTime().isBefore(open) || endTime.toLocalTime().isAfter(close)) {
+                throw new IllegalArgumentException("Khung giờ đặt sạc phải nằm trong giờ hoạt động của trạm (" + hours + ")");
+            }
+        } catch (IllegalArgumentException ex) {
+            throw ex;
+        } catch (Exception ignored) {
+            // Non-standard operatingHours text — skip strict check
+        }
     }
 
     @Override
     public Booking getBookingById(Integer bookingId) {
         return bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new RuntimeException("Booking not found"));
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy lịch đặt sạc #" + bookingId));
     }
 
     @Override
-    public Map<String, Object> getUserBookingsWithFilters(Integer userId, String status, String fromDate, String toDate, int page, int size) {
-        List<Booking> allBookings = bookingRepository.findByUserUserId(userId);
-
-        // Apply filters
-        BookingStatus statusEnum = status != null ? BookingStatus.fromString(status) : null;
-
-        List<Booking> filteredBookings = allBookings.stream()
-                .filter(booking -> statusEnum == null || booking.getBookingStatus() == statusEnum)
-                .filter(booking -> fromDate == null || (booking.getStartTime() != null && booking.getStartTime().toLocalDate().toString().compareTo(fromDate) >= 0))
-                .filter(booking -> toDate == null || (booking.getStartTime() != null && booking.getStartTime().toLocalDate().toString().compareTo(toDate) <= 0))
-                .toList();
-
-        // Apply pagination
-        int start = page * size;
-        int end = Math.min(start + size, filteredBookings.size());
-        List<Booking> paginatedBookings = start >= filteredBookings.size()
-                ? Collections.emptyList()
-                : filteredBookings.subList(start, end);
-
-        Map<String, Object> response = new HashMap<>();
-        response.put("bookings", paginatedBookings);
-        response.put("totalCount", filteredBookings.size());
-        response.put("page", page);
-        response.put("size", size);
-        response.put("totalPages", (int) Math.ceil((double) filteredBookings.size() / size));
-
-        return response;
+    public Map<String, Object> getBookingWithPayments(Integer bookingId) {
+        Booking booking = getBookingById(bookingId);
+        Map<String, Object> res = new HashMap<>();
+        res.put("booking", booking);
+        res.put("payments", paymentRepository.findByBookingBookingId(bookingId));
+        return res;
     }
 
     @Override
-    public List<Map<String, Object>> getVehicleBookedSlots(Integer vehicleId) {
-        List<Booking> bookings = bookingRepository
-                .findByVehicleVehicleIdAndBookingStatusInOrderByStartTimeAsc(vehicleId, ACTIVE_STATUSES);
-
-        return bookings.stream()
-                .map(b -> {
-                    Map<String, Object> slot = new HashMap<>();
-                    slot.put("bookingId", b.getBookingId());
-                    slot.put("startTime", b.getStartTime());
-                    slot.put("endTime", b.getEndTime());
-                    slot.put("status", b.getBookingStatus() != null ? b.getBookingStatus().name() : null);
-                    return slot;
-                })
-                .collect(Collectors.toList());
-    }
-
-    @Override
-    public Booking checkIn(Integer bookingId, User user, User staff) {
-        Booking booking = bookingRepository.findById(bookingId).orElseThrow();
-        BookingStatus currentStatus = booking.getBookingStatus();
-        if (BookingStatus.CONFIRMED.equals(currentStatus)) {
-            return booking;
-        }
-        if (BookingStatus.COMPLETED.equals(currentStatus) || BookingStatus.CANCELLED.equals(currentStatus)) {
-            throw new RuntimeException("Booking cannot be checked in with status " + currentStatus);
-        }
-        booking.setBookingStatus(BookingStatus.CONFIRMED);
-        booking.setStaff(staff);
-        Station station = booking.getStation();
-        if (station != null) {
-            Integer availableSlots = station.getAvailableSlots();
-            int currentAvailable = availableSlots != null ? availableSlots : 0;
-            if (currentAvailable <= 0) {
-                throw new RuntimeException("No available slots remaining at station " + station.getStationId());
-            }
-            station.setAvailableSlots(currentAvailable - 1);
-            stationRepository.save(station);
-        }
-        // Create contract, report, etc.
-        userService.logAudit(user, "Checked in booking " + bookingId);
-        return bookingRepository.save(booking);
-    }
-
-    @Override
-    public Booking returnVehicle(Integer bookingId, User user, User staff, Double batteryLevel) {
-        Booking booking = bookingRepository.findById(bookingId).orElseThrow();
-        BookingStatus currentStatus = booking.getBookingStatus();
-        if (BookingStatus.COMPLETED.equals(currentStatus)) {
-            return booking;
-        }
-        if (!BookingStatus.CONFIRMED.equals(currentStatus)) {
-            throw new RuntimeException("Only confirmed bookings can be returned");
-        }
-        booking.setBookingStatus(BookingStatus.COMPLETED);
-        Vehicle vehicle = booking.getVehicle();
-        vehicle.setStatus(VehicleStatus.AVAILABLE);
-
-        // Update battery level if provided
-        if (batteryLevel != null) {
-            if (batteryLevel < 0 || batteryLevel > 100) {
-                throw new RuntimeException("Battery level must be between 0 and 100");
-            }
-            vehicle.setBatteryLevel(java.math.BigDecimal.valueOf(batteryLevel));
-        }
-
-        vehicleRepository.save(vehicle);
-        contractRepository.findByBookingBookingId(bookingId).ifPresent(contract -> {
-            contract.setStatus(com.group7.evr.enums.ContractStatus.COMPLETED);
-            contractRepository.save(contract);
-        });
-        Station station = booking.getStation();
-        if (station != null) {
-            Integer availableSlots = station.getAvailableSlots();
-            Integer totalSlots = station.getTotalSlots();
-            int currentAvailable = availableSlots != null ? availableSlots : 0;
-            int nextAvailable = currentAvailable + 1;
-            if (totalSlots != null && nextAvailable > totalSlots) {
-                nextAvailable = totalSlots;
-            }
-            station.setAvailableSlots(nextAvailable);
-            stationRepository.save(station);
-        }
-        userService.logAudit(user, "Returned vehicle for booking " + bookingId + (batteryLevel != null ? " with battery level " + batteryLevel + "%" : ""));
-        return bookingRepository.save(booking);
-    }
-
-    @Override
-    public List<Booking> getUserHistory(Integer userId) {
+    public List<Booking> getUserBookings(Integer userId) {
         return bookingRepository.findByUserUserId(userId);
     }
 
     @Override
-    public List<Booking> getCheckInQueue(Integer staffId) {
-        return getBookingsForStaff(staffId, List.of(BookingStatus.PENDING, BookingStatus.DENIED));
-    }
+    public Map<String, Object> getUserBookingsWithFilters(Integer userId, String status, String fromDate, String toDate, int page, int size) {
+        List<Booking> all = bookingRepository.findByUserUserId(userId);
+        BookingStatus statusEnum = (status != null && !status.isBlank()) ? BookingStatus.fromString(status) : null;
 
-    @Override
-    public List<Booking> getReturnQueue(Integer staffId) {
-        return getBookingsForStaff(staffId, List.of(BookingStatus.CONFIRMED));
-    }
+        List<Booking> filtered = all.stream()
+                .filter(b -> statusEnum == null || b.getBookingStatus() == statusEnum)
+                .filter(b -> fromDate == null || fromDate.isBlank()
+                        || (b.getStartTime() != null && b.getStartTime().toLocalDate().toString().compareTo(fromDate) >= 0))
+                .filter(b -> toDate == null || toDate.isBlank()
+                        || (b.getStartTime() != null && b.getStartTime().toLocalDate().toString().compareTo(toDate) <= 0))
+                .sorted(Comparator.comparing(Booking::getBookingId, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
 
-    @Override
-    public List<Booking> getStaffContracts(Integer staffId) {
-        User staff = userService.getUserById(staffId);
-        if (!UserRole.STAFF.equals(staff.getRole())) {
-            throw new RuntimeException("User is not a staff member");
-        }
-        if (staff.getStation() == null || staff.getStation().getStationId() == null) {
-            throw new RuntimeException("Staff is not assigned to a station");
-        }
-        // Get all bookings for the staff's station (all statuses except cancelled)
-        return bookingRepository.findByStationStationId(staff.getStation().getStationId())
-                .stream()
-                .filter(booking -> !BookingStatus.CANCELLED.equals(booking.getBookingStatus()))
-                .collect(java.util.stream.Collectors.toList());
-    }
-
-    private List<Booking> getBookingsForStaff(Integer staffId, List<BookingStatus> statuses) {
-        User staff = userService.getUserById(staffId);
-        if (!UserRole.STAFF.equals(staff.getRole())) {
-            throw new RuntimeException("User is not a staff member");
-        }
-        if (staff.getStation() == null || staff.getStation().getStationId() == null) {
-            throw new RuntimeException("Staff is not assigned to a station");
-        }
-
-        if (statuses == null || statuses.isEmpty()) {
-            statuses = Arrays.asList(BookingStatus.values());
-        }
-        return bookingRepository.findByStationStationIdAndBookingStatusIn(
-                staff.getStation().getStationId(),
-                statuses
-        );
-    }
-
-    @Override
-    public Map<String, Object> getUserAnalytics(Integer userId) {
-        List<Booking> bookings = getUserHistory(userId);
-        BigDecimal totalCost = bookings.stream().map(Booking::getTotalPrice).reduce(BigDecimal.ZERO, BigDecimal::add);
-        long count = bookings.size();
-        Map<String, Object> stats = new HashMap<>();
-        stats.put("totalBookings", count);
-        stats.put("totalCost", totalCost);
-        return stats;
-    }
-
-    @Override
-    public Map<String, Object> getAdvancedUserAnalytics(Integer userId) {
-        List<Booking> bookings = getUserHistory(userId);
-
-        // Peak/Off-peak analysis
-        Map<String, Long> peakHours = bookings.stream()
-                .filter(booking -> booking.getStartTime() != null)
-                .collect(Collectors.groupingBy(
-                        booking -> {
-                            int hour = booking.getStartTime().getHour();
-                            return (hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 19) ? "Peak" : "Off-Peak";
-                        },
-                        Collectors.counting()
-                ));
-
-        // Distance analysis (mock - would need actual distance calculation)
-        BigDecimal totalDistance = bookings.stream()
-                .map(booking -> booking.getVehicle().getMileage() != null ? booking.getVehicle().getMileage() : BigDecimal.ZERO)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-
-        // Spending categories
-        Map<String, BigDecimal> spendingCategories = new HashMap<>();
-        spendingCategories.put("rental", bookings.stream()
-                .map(Booking::getTotalPrice)
-                .reduce(BigDecimal.ZERO, BigDecimal::add));
-        spendingCategories.put("fees", BigDecimal.ZERO); // Would calculate from actual fees
-
-        Map<String, Object> analytics = new HashMap<>();
-        analytics.put("peakHours", peakHours);
-        analytics.put("totalDistance", totalDistance);
-        analytics.put("spendingCategories", spendingCategories);
-        analytics.put("totalBookings", bookings.size());
-
-        return analytics;
-    }
-
-    @Override
-    public Booking modifyBooking(Integer bookingId, Booking updates, User actor) {
-        Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy booking"));
-        if (BookingStatus.COMPLETED.equals(booking.getBookingStatus()) || BookingStatus.CANCELLED.equals(booking.getBookingStatus())) {
-            throw new IllegalStateException("Không thể chỉnh sửa booking ở trạng thái hiện tại");
-        }
-
-        LocalDateTime newStart = updates.getStartTime() != null ? updates.getStartTime() : booking.getStartTime();
-        LocalDateTime newEnd = updates.getEndTime() != null ? updates.getEndTime() : booking.getEndTime();
-
-        if (newStart == null || newEnd == null) {
-            throw new IllegalArgumentException("Thời gian nhận xe và trả xe không được để trống");
-        }
-        if (!newStart.isBefore(newEnd)) {
-            throw new IllegalArgumentException("Thời gian nhận xe phải trước thời gian trả xe");
-        }
-
-        Vehicle targetVehicle = booking.getVehicle();
-        if (updates.getVehicle() != null && updates.getVehicle().getVehicleId() != null
-                && !updates.getVehicle().getVehicleId().equals(booking.getVehicle().getVehicleId())) {
-            targetVehicle = vehicleRepository.findById(updates.getVehicle().getVehicleId())
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy xe"));
-        }
-
-        if (VehicleStatus.MAINTENANCE.equals(targetVehicle.getStatus())) {
-            throw new IllegalStateException("Xe hiện đang trong quá trình bảo trì");
-        }
-
-        List<Booking> conflicts = bookingRepository.findConflictingBookingsExcludingBooking(
-                targetVehicle.getVehicleId(),
-                bookingId,
-                newStart.minusMinutes(TURNOVER_BUFFER_MINUTES),
-                newEnd.plusMinutes(TURNOVER_BUFFER_MINUTES),
-                ACTIVE_STATUSES
-        );
-        if (!conflicts.isEmpty()) {
-            throw new IllegalStateException(buildConflictMessage(conflicts));
-        }
-
-        booking.setStartTime(newStart);
-        booking.setEndTime(newEnd);
-        booking.setVehicle(targetVehicle);
-        booking.setTotalPrice(calculateRentalPrice(targetVehicle, newStart, newEnd));
-        userService.logAudit(actor, "Modified booking " + bookingId);
-        return bookingRepository.save(booking);
-    }
-
-    @Override
-    public Booking cancelBooking(Integer bookingId, User actor) {
-        Booking booking = bookingRepository.findById(bookingId).orElseThrow();
-        if (BookingStatus.COMPLETED.equals(booking.getBookingStatus()) || BookingStatus.CANCELLED.equals(booking.getBookingStatus())) {
-            return booking; // idempotent
-        }
-        booking.setBookingStatus(BookingStatus.CANCELLED);
-        userService.logAudit(actor, "Cancelled booking " + bookingId);
-        return bookingRepository.save(booking);
-    }
-
-    @Override
-    public Booking denyBooking(Integer bookingId, User staff, String reason) {
-        Booking booking = bookingRepository.findById(bookingId).orElseThrow();
-        BookingStatus currentStatus = booking.getBookingStatus();
-
-        if (BookingStatus.COMPLETED.equals(currentStatus) || BookingStatus.CANCELLED.equals(currentStatus)
-                || BookingStatus.DENIED.equals(currentStatus) || BookingStatus.CONFIRMED.equals(currentStatus)) {
-            throw new RuntimeException("Booking cannot be denied in current status: " + currentStatus);
-        }
-
-        // Verify staff has permission (staff should be assigned to the station)
-        if (staff.getStation() == null || booking.getStation() == null
-                || !staff.getStation().getStationId().equals(booking.getStation().getStationId())) {
-            throw new RuntimeException("Staff is not authorized to deny this booking");
-        }
-
-        booking.setBookingStatus(BookingStatus.DENIED);
-        booking.setStaff(staff);
-
-        userService.logAudit(staff, "Denied booking " + bookingId + (reason != null ? ": " + reason : ""));
-        Booking savedBooking = bookingRepository.save(booking);
-
-        // Send denial notification email
-        emailService.sendBookingDenial(savedBooking, reason);
-
-        return savedBooking;
-    }
-
-    @Override
-    public Map<String, Object> getStaffContractsWithDetails(Integer staffId) {
-        List<Booking> bookings = getStaffContracts(staffId);
-
-        // Load contracts for each booking
-        List<Map<String, Object>> contractsData = new ArrayList<>();
-        for (Booking booking : bookings) {
-            Map<String, Object> bookingData = new HashMap<>();
-            bookingData.put("booking", booking);
-
-            // Find contract for this booking
-            contractRepository.findByBookingBookingId(booking.getBookingId())
-                    .ifPresent(contract -> {
-                        Map<String, Object> contractData = new HashMap<>();
-                        contractData.put("contractId", contract.getContractId());
-                        contractData.put("renterSignature", contract.getRenterSignature());
-                        contractData.put("staffSignature", contract.getStaffSignature());
-                        contractData.put("signedAt", contract.getSignedAt());
-                        contractData.put("status", contract.getStatus() != null ? contract.getStatus().toString() : null);
-                        bookingData.put("contract", contractData);
-                    });
-
-            contractsData.add(bookingData);
-        }
+        int safeSize = Math.max(1, size);
+        int start = Math.max(0, page) * safeSize;
+        int end = Math.min(start + safeSize, filtered.size());
+        List<Booking> paged = start >= filtered.size() ? Collections.emptyList() : filtered.subList(start, end);
 
         Map<String, Object> response = new HashMap<>();
-        response.put("contracts", contractsData);
+        response.put("bookings", paged);
+        response.put("totalCount", filtered.size());
+        response.put("page", page);
+        response.put("size", safeSize);
+        response.put("totalPages", (int) Math.ceil((double) filtered.size() / safeSize));
         return response;
     }
 
     @Override
-    public Map<String, Object> settleBooking(Integer bookingId, User actor) {
-        Booking booking = bookingRepository.findById(bookingId).orElseThrow();
+    @Transactional
+    public Booking cancelBooking(Integer bookingId, User actor) {
+        Booking booking = getBookingById(bookingId);
+        if (booking.getBookingStatus() == BookingStatus.CANCELLED || booking.getBookingStatus() == BookingStatus.COMPLETED) {
+            return booking;
+        }
+        if (booking.getBookingStatus() == BookingStatus.CHARGING) {
+            throw new IllegalStateException("Không thể hủy phiên sạc đang diễn ra");
+        }
+        boolean isStaffOrAdmin = actor != null && (actor.getRole() == UserRole.STAFF || actor.getRole() == UserRole.ADMIN);
+        if (!isStaffOrAdmin && booking.getStartTime() != null
+                && LocalDateTime.now().isAfter(booking.getStartTime().minusMinutes(CANCEL_DEADLINE_MINUTES))) {
+            throw new IllegalStateException("Chỉ có thể hủy lịch sạc trước giờ bắt đầu tối thiểu 30 phút");
+        }
 
-        BigDecimal basePrice = booking.getTotalPrice() != null ? booking.getTotalPrice() : BigDecimal.ZERO;
-        BigDecimal lateFee = calculateLateFee(booking);
-        BigDecimal damageFee = calculateDamageFee(booking);
-        BigDecimal energyFee = calculateEnergyFee(booking);
-
-        BigDecimal extraFees = lateFee.add(damageFee).add(energyFee);
-        BigDecimal total = basePrice.add(extraFees);
-
-        Map<String, Object> settlement = new HashMap<>();
-        settlement.put("basePrice", basePrice);
-        settlement.put("lateFee", lateFee);
-        settlement.put("damageFee", damageFee);
-        settlement.put("energyFee", energyFee);
-        settlement.put("extraFees", extraFees);
-        settlement.put("total", total);
-
-        userService.logAudit(actor, "Settled booking " + bookingId + " with total: " + total);
-        return settlement;
+        booking.setBookingStatus(BookingStatus.CANCELLED);
+        Booking saved = bookingRepository.save(booking);
+        userService.logAudit(actor, "Cancelled charging booking #" + bookingId);
+        return saved;
     }
 
-    private BigDecimal calculateLateFee(Booking booking) {
-        // Mock calculation - would use actual time differences
-        return BigDecimal.ZERO;
+    @Override
+    public List<Booking> getStaffChargingQueue(Integer staffId, String status) {
+        User staff = userService.getUserById(staffId);
+        if (staff.getRole() != UserRole.STAFF && staff.getRole() != UserRole.ADMIN) {
+            throw new IllegalStateException("Chỉ nhân viên trạm mới có quyền truy cập hàng đợi sạc");
+        }
+        if (staff.getStation() == null || staff.getStation().getStationId() == null) {
+            throw new IllegalStateException("Nhân viên chưa được phân công trạm");
+        }
+        Integer stationId = staff.getStation().getStationId();
+        if (status != null && !status.isBlank()) {
+            return bookingRepository.findByStationStationIdAndBookingStatusIn(stationId, List.of(BookingStatus.fromString(status)));
+        }
+        return bookingRepository.findByStationStationId(stationId).stream()
+                .sorted(Comparator.comparing(Booking::getStartTime, Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
     }
 
-    private BigDecimal calculateDamageFee(Booking booking) {
-        // Mock calculation - would check vehicle condition reports
-        return BigDecimal.ZERO;
+    @Override
+    @Transactional
+    public Booking startChargingSession(Integer bookingId, Integer staffId, BigDecimal startBattery) {
+        Booking booking = getBookingById(bookingId);
+        User staff = userService.getUserById(staffId);
+
+        if (booking.getBookingStatus() == BookingStatus.CHARGING) {
+            return booking;
+        }
+        if (booking.getBookingStatus() != BookingStatus.CONFIRMED && booking.getBookingStatus() != BookingStatus.PENDING) {
+            throw new IllegalStateException("Không thể bắt đầu phiên sạc ở trạng thái " + booking.getBookingStatus());
+        }
+        if (startBattery != null && (startBattery.compareTo(BigDecimal.ZERO) < 0 || startBattery.compareTo(new BigDecimal("100")) > 0)) {
+            throw new IllegalArgumentException("Phần trăm pin ban đầu phải nằm trong khoảng 0 - 100%");
+        }
+
+        booking.setBookingStatus(BookingStatus.CHARGING);
+        booking.setStaff(staff);
+        booking.setActualStartTime(LocalDateTime.now());
+        if (startBattery != null) {
+            booking.setStartBattery(startBattery);
+        }
+
+        ChargingPort port = booking.getPort();
+        if (port != null) {
+            port.setStatus(ChargingPortStatus.OCCUPIED);
+            chargingPortRepository.save(port);
+            chargingPortService.syncStationSlotCounts(port.getStation().getStationId());
+        }
+
+        Booking saved = bookingRepository.save(booking);
+        userService.logAudit(staff, "Started charging session for booking #" + bookingId);
+        return saved;
     }
 
-    private BigDecimal calculateEnergyFee(Booking booking) {
-        // Mock calculation - would check battery usage
-        return BigDecimal.ZERO;
+    @Override
+    @Transactional
+    public Map<String, Object> completeChargingSession(Integer bookingId, Integer staffId, BigDecimal endBattery,
+                                                       BigDecimal energyConsumedKwh, String paymentMethod) {
+        Booking booking = getBookingById(bookingId);
+        User staff = userService.getUserById(staffId);
+
+        if (booking.getBookingStatus() != BookingStatus.CHARGING) {
+            throw new IllegalStateException("Chỉ có thể kết thúc phiên sạc đang ở trạng thái CHARGING");
+        }
+        if (energyConsumedKwh == null || energyConsumedKwh.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Sản lượng điện tiêu thụ (kWh) phải >= 0");
+        }
+        if (endBattery != null) {
+            if (endBattery.compareTo(BigDecimal.ZERO) < 0 || endBattery.compareTo(new BigDecimal("100")) > 0) {
+                throw new IllegalArgumentException("Phần trăm pin cuối phải từ 0 - 100%");
+            }
+            if (booking.getStartBattery() != null && endBattery.compareTo(booking.getStartBattery()) < 0) {
+                throw new IllegalArgumentException("Phần trăm pin cuối không thể nhỏ hơn pin ban đầu");
+            }
+        }
+
+        LocalDateTime actualStart = booking.getActualStartTime() != null ? booking.getActualStartTime() : booking.getStartTime();
+        LocalDateTime actualEnd = LocalDateTime.now();
+
+        ChargingPort port = booking.getPort();
+        long billedMinutes = Math.max(MIN_DURATION_MINUTES, Math.max(1L, Duration.between(actualStart, actualEnd).toMinutes()));
+        BigDecimal slotFee = BigDecimal.valueOf(billedMinutes)
+                .divide(BigDecimal.valueOf(60), 4, RoundingMode.HALF_UP)
+                .multiply(port.getHourlyRate())
+                .setScale(0, RoundingMode.HALF_UP);
+
+        BigDecimal energyFee = energyConsumedKwh
+                .multiply(port.getPricePerKwh())
+                .setScale(0, RoundingMode.HALF_UP);
+
+        long overstayMinutes = 0L;
+        if (booking.getEndTime() != null && actualEnd.isAfter(booking.getEndTime().plusMinutes(IDLE_GRACE_MINUTES))) {
+            overstayMinutes = Duration.between(booking.getEndTime().plusMinutes(IDLE_GRACE_MINUTES), actualEnd).toMinutes();
+        }
+        BigDecimal idleFee = BigDecimal.valueOf(overstayMinutes)
+                .multiply(port.getIdleFeePerMinute())
+                .setScale(0, RoundingMode.HALF_UP);
+
+        BigDecimal totalPrice = slotFee.add(energyFee).add(idleFee);
+
+        booking.setActualEndTime(actualEnd);
+        booking.setEndBattery(endBattery);
+        booking.setEnergyConsumedKwh(energyConsumedKwh);
+        booking.setIdleFee(idleFee);
+        booking.setTotalPrice(totalPrice);
+        booking.setBookingStatus(BookingStatus.COMPLETED);
+        booking.setStaff(staff);
+        Booking savedBooking = bookingRepository.save(booking);
+
+        // Release port & resync station available slots
+        port.setStatus(ChargingPortStatus.AVAILABLE);
+        chargingPortRepository.save(port);
+        chargingPortService.syncStationSlotCounts(port.getStation().getStationId());
+
+        // Sync EVR vehicle battery if this session charged a fleet vehicle
+        if (booking.getVehicle() != null && endBattery != null) {
+            Vehicle vehicle = booking.getVehicle();
+            vehicle.setBatteryLevel(endBattery);
+            vehicleRepository.save(vehicle);
+        }
+
+        PaymentMethod method = PaymentMethod.E_WALLET;
+        if (paymentMethod != null && !paymentMethod.isBlank()) {
+            try {
+                method = PaymentMethod.valueOf(paymentMethod.trim().toUpperCase());
+            } catch (IllegalArgumentException ignored) {
+                method = PaymentMethod.E_WALLET;
+            }
+        }
+
+        // Create unified Payment entry (PaymentType = CHARGING_BOOKING)
+        Payment payment = new Payment();
+        payment.setBooking(savedBooking);
+        payment.setPaymentType(PaymentType.CHARGING_BOOKING);
+        payment.setMethod(method);
+        payment.setAmount(totalPrice);
+        payment.setPaymentDate(LocalDateTime.now());
+        payment.setStatus(PaymentStatus.SUCCESS);
+        payment.setTransactionRef("TXN-CH-" + savedBooking.getBookingId() + "-" + System.currentTimeMillis() % 10000);
+        Payment savedPayment = paymentRepository.save(payment);
+
+        userService.logAudit(staff, "Completed charging booking #" + bookingId + " (" + energyConsumedKwh + " kWh, total " + totalPrice + ")");
+
+        Map<String, Object> result = new HashMap<>();
+        result.put("booking", savedBooking);
+        result.put("payment", savedPayment);
+        result.put("breakdown", Map.of(
+                "billedMinutes", billedMinutes,
+                "slotFee", slotFee,
+                "energyFee", energyFee,
+                "overstayMinutes", overstayMinutes,
+                "idleFee", idleFee,
+                "totalPrice", totalPrice
+        ));
+        return result;
+    }
+
+    @Override
+    @Transactional
+    public Booking markNoShow(Integer bookingId, Integer staffId) {
+        Booking booking = getBookingById(bookingId);
+        User staff = userService.getUserById(staffId);
+        if (booking.getBookingStatus() != BookingStatus.CONFIRMED && booking.getBookingStatus() != BookingStatus.PENDING) {
+            throw new IllegalStateException("Chỉ có thể đánh dấu NO_SHOW khi lịch sạc đang CONFIRMED/PENDING");
+        }
+        booking.setBookingStatus(BookingStatus.NO_SHOW);
+        booking.setStaff(staff);
+        Booking saved = bookingRepository.save(booking);
+        userService.logAudit(staff, "Marked charging booking #" + bookingId + " as NO_SHOW");
+        return saved;
+    }
+
+    @Override
+    public Map<String, Object> getChargingRevenueReport(Integer stationId, LocalDateTime from, LocalDateTime to) {
+        List<Booking> allCompleted = stationId != null
+                ? bookingRepository.findByStationStationIdAndBookingStatusIn(stationId, List.of(BookingStatus.COMPLETED))
+                : bookingRepository.findByBookingStatus(BookingStatus.COMPLETED);
+
+        List<Booking> filtered = allCompleted.stream()
+                .filter(b -> b.getStartTime() != null)
+                .filter(b -> from == null || !b.getStartTime().isBefore(from))
+                .filter(b -> to == null || !b.getStartTime().isAfter(to))
+                .toList();
+
+        BigDecimal totalRevenue = filtered.stream()
+                .map(Booking::getTotalPrice)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal totalKwh = filtered.stream()
+                .map(Booking::getEnergyConsumedKwh)
+                .filter(Objects::nonNull)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal avgRevenue = filtered.isEmpty()
+                ? BigDecimal.ZERO
+                : totalRevenue.divide(BigDecimal.valueOf(filtered.size()), 2, RoundingMode.HALF_UP);
+
+        Map<String, Object> report = new HashMap<>();
+        report.put("totalRevenue", totalRevenue);
+        report.put("totalEnergyKwh", totalKwh);
+        report.put("completedSessions", filtered.size());
+        report.put("averageRevenuePerSession", avgRevenue);
+
+        List<Station> stations = stationId != null
+                ? stationRepository.findById(stationId).map(List::of).orElse(List.of())
+                : stationRepository.findAll();
+
+        List<Map<String, Object>> byStation = stations.stream().map(st -> {
+            List<Booking> stBookings = filtered.stream()
+                    .filter(b -> b.getStation() != null && st.getStationId().equals(b.getStation().getStationId()))
+                    .toList();
+            BigDecimal stRev = stBookings.stream().map(Booking::getTotalPrice).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal stKwh = stBookings.stream().map(Booking::getEnergyConsumedKwh).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
+            Map<String, Object> row = new HashMap<>();
+            row.put("stationId", st.getStationId());
+            row.put("name", st.getName());
+            row.put("sessions", stBookings.size());
+            row.put("energyKwh", stKwh);
+            row.put("revenue", stRev);
+            return row;
+        }).toList();
+
+        report.put("stations", byStation);
+        return report;
     }
 }
-

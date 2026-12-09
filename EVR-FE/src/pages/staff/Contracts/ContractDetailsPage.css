@@ -14,9 +14,9 @@
 .contract-details__empty {
   text-align: center;
   padding: 3rem 2rem;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--evr-surface);
   border-radius: 16px;
-  border: 1px dashed rgba(255, 255, 255, 0.2);
+  border: 1px dashed var(--evr-border);
 }
 
 .contract-details__header {
@@ -26,21 +26,21 @@
   gap: 1.5rem;
   padding: 1rem 1.25rem;
   border-radius: 12px;
-  background: linear-gradient(135deg, rgba(15, 24, 48, 0.95), rgba(10, 18, 36, 0.92));
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 4px 16px rgba(7, 16, 32, 0.3);
-  color: #eaf4ff;
+  background: var(--evr-hero);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 4px 16px rgba(10, 37, 64, 0.12);
+  color: var(--evr-text);
 }
 
 .contract-details__eyebrow {
   display: inline-block;
   padding: 0.2rem 0.6rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--evr-blue-tint);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   font-size: 0.65rem;
-  color: rgba(255, 255, 255, 0.76);
+  color: var(--evr-muted);
   white-space: nowrap;
 }
 
@@ -53,7 +53,7 @@
 
 .contract-details__header p {
   margin: 0;
-  color: rgba(234, 244, 255, 0.78);
+  color: var(--evr-muted);
   font-size: 0.85rem;
   line-height: 1.4;
 }
@@ -75,11 +75,11 @@
 .contract-details__vehicle,
 .contract-details__customer,
 .contract-details__station {
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--evr-surface);
   border-radius: 16px;
   padding: 1.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 4px 12px rgba(7, 16, 32, 0.25);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 4px 12px rgba(10, 37, 64, 0.12);
 }
 
 .contract-details__contract h2,
@@ -89,7 +89,7 @@
 .contract-details__station h2 {
   margin: 0 0 1rem 0;
   font-size: 1.25rem;
-  color: #eaf4ff;
+  color: var(--evr-text);
   font-weight: 600;
 }
 
@@ -97,10 +97,10 @@
 .contract-details__booking-card,
 .contract-details__customer-card,
 .contract-details__station-card {
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--evr-surface);
   border-radius: 12px;
   padding: 1.25rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--evr-border);
 }
 
 .contract-details__info-grid {
@@ -119,13 +119,13 @@
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: rgba(234, 244, 255, 0.65);
+  color: var(--evr-muted);
   font-weight: 600;
 }
 
 .contract-details__info-value {
   font-size: 1rem;
-  color: #eaf4ff;
+  color: var(--evr-text);
   font-weight: 600;
 }
 
@@ -133,10 +133,10 @@
   display: grid;
   grid-template-columns: 200px 1fr;
   gap: 1.5rem;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--evr-surface);
   border-radius: 12px;
   padding: 1.25rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid var(--evr-border);
 }
 
 .contract-details__vehicle-image {
@@ -144,8 +144,8 @@
   aspect-ratio: 4/3;
   border-radius: 12px;
   overflow: hidden;
-  background: linear-gradient(135deg, rgba(0, 209, 255, 0.1), rgba(21, 255, 179, 0.08));
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: var(--evr-hero);
+  border: 1px solid var(--evr-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -174,23 +174,23 @@
 .contract-details__vehicle-header h3 {
   margin: 0;
   font-size: 1.5rem;
-  color: #eaf4ff;
+  color: var(--evr-text);
   font-weight: 700;
 }
 
 .contract-details__vehicle-plate {
   margin: 0.25rem 0 0 0;
-  color: rgba(234, 244, 255, 0.75);
+  color: var(--evr-muted);
   font-size: 0.9rem;
 }
 
 .contract-details__vehicle-brand {
   padding: 0.35rem 0.75rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: var(--evr-surface);
   font-size: 0.75rem;
   font-weight: 600;
-  color: rgba(234, 244, 255, 0.9);
+  color: var(--evr-muted);
 }
 
 .contract-details__vehicle-specs {
@@ -204,7 +204,7 @@
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.75rem;
-  background: rgba(255, 255, 255, 0.05);
+  background: var(--evr-surface);
   border-radius: 8px;
 }
 
@@ -212,13 +212,13 @@
   font-size: 0.7rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: rgba(234, 244, 255, 0.65);
+  color: var(--evr-muted);
   font-weight: 600;
 }
 
 .contract-details__spec-value {
   font-size: 1.1rem;
-  color: #eaf4ff;
+  color: var(--evr-text);
   font-weight: 700;
 }
 
@@ -236,19 +236,19 @@
 
 .contract-details__badge--active {
   background: rgba(0, 123, 255, 0.16);
-  color: #007bff;
+  color: var(--evr-info);
 }
 
 .contract-details__badge--completed {
   background: rgba(40, 167, 69, 0.16);
-  color: #28a745;
+  color: var(--evr-success);
 }
 
 .contract-details__actions {
   display: flex;
   gap: 1rem;
   padding-top: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 1px solid var(--evr-border);
 }
 
 @media (max-width: 768px) {

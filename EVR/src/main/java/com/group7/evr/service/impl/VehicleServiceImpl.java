@@ -1,17 +1,21 @@
 package com.group7.evr.service.impl;
 
 import com.group7.evr.entity.IssueReport;
+import com.group7.evr.entity.Model;
 import com.group7.evr.entity.Station;
 import com.group7.evr.entity.User;
 import com.group7.evr.entity.Vehicle;
-import com.group7.evr.enums.BookingStatus;
+import com.group7.evr.enums.ContractStatus;
 import com.group7.evr.enums.IssueCategory;
 import com.group7.evr.enums.IssuePriority;
 import com.group7.evr.enums.IssueStatus;
 import com.group7.evr.enums.VehicleStatus;
 import com.group7.evr.repository.IssueReportRepository;
+import com.group7.evr.repository.ModelRepository;
+import com.group7.evr.repository.StationRepository;
 import com.group7.evr.repository.UserRepository;
 import com.group7.evr.repository.VehicleRepository;
+import com.group7.evr.service.EmailService;
 import com.group7.evr.service.StationService;
 import com.group7.evr.service.UserService;
 import com.group7.evr.service.VehicleService;
@@ -39,16 +43,19 @@ import java.util.Map;
 @Slf4j
 public class VehicleServiceImpl implements VehicleService {
     private static final long TURNOVER_BUFFER_MINUTES = 30L;
-    private static final List<BookingStatus> ACTIVE_BOOKING_STATUSES = List.of(
-            BookingStatus.PENDING,
-            BookingStatus.CONFIRMED
+    private static final List<ContractStatus> ACTIVE_CONTRACT_STATUSES = List.of(
+            ContractStatus.PENDING,
+            ContractStatus.ACTIVE
     );
 
     private final VehicleRepository vehicleRepository;
     private final UserRepository userRepository;
     private final IssueReportRepository issueReportRepository;
+    private final ModelRepository modelRepository;
+    private final StationRepository stationRepository;
     private final UserService userService;
     private final StationService stationService;
+    private final EmailService emailService;
 
     private final String uploadDir = "uploads/issues/";
 
@@ -70,7 +77,7 @@ public class VehicleServiceImpl implements VehicleService {
                 startTime.minusMinutes(TURNOVER_BUFFER_MINUTES),
                 endTime.plusMinutes(TURNOVER_BUFFER_MINUTES),
                 VehicleStatus.MAINTENANCE,
-                ACTIVE_BOOKING_STATUSES
+                ACTIVE_CONTRACT_STATUSES
         );
     }
 
@@ -175,19 +182,36 @@ public class VehicleServiceImpl implements VehicleService {
     }
 
     private String saveFile(MultipartFile file) throws IOException {
-        Path path = Paths.get(uploadDir + file.getOriginalFilename());
+        Path dirPath = Paths.get(uploadDir);
+        Files.createDirectories(dirPath);
+        String originalName = file.getOriginalFilename() != null
+                ? Paths.get(file.getOriginalFilename()).getFileName().toString()
+                : "issue.jpg";
+        Path path = dirPath.resolve(java.util.UUID.randomUUID() + "_" + originalName);
         Files.write(path, file.getBytes());
         return path.toString();
     }
 
     private void notifyStationStaff(Station station, IssueReport issueReport) {
-        // Mock notification - in production, this would send email/SMS to station staff
-        System.out.println("NOTIFICATION: New issue reported for vehicle " + issueReport.getVehicle().getVehicleId() +
-                " at station " + station.getName() +
-                " - Priority: " + issueReport.getPriority() +
-                " - Category: " + issueReport.getIssueCategory());
+        if (station == null || station.getStationId() == null) {
+            return;
+        }
+        log.info("Notifying staff at station {} for vehicle {} issue #{} ({} / {})",
+                station.getName(),
+                issueReport.getVehicle() != null ? issueReport.getVehicle().getVehicleId() : null,
+                issueReport.getIssueReportId(),
+                issueReport.getPriority(),
+                issueReport.getIssueCategory());
 
-        // Log notification attempt
+        try {
+            List<User> stationStaff = userService.getStaff(station.getStationId());
+            for (User staff : stationStaff) {
+                emailService.sendVehicleIssueNotification(staff, station, issueReport);
+            }
+        } catch (Exception ex) {
+            log.warn("Failed to email station staff for issue #{}: {}", issueReport.getIssueReportId(), ex.getMessage());
+        }
+
         userService.logAudit(null, "Notification sent to station staff for issue " + issueReport.getIssueReportId());
     }
 
@@ -254,6 +278,17 @@ public class VehicleServiceImpl implements VehicleService {
         }
 
         Integer oldStationId = existingVehicle.getStation() != null ? existingVehicle.getStation().getStationId() : null;
+
+        if (vehicleUpdates.getModel() != null && vehicleUpdates.getModel().getModelId() != null) {
+            Model newModel = modelRepository.findById(vehicleUpdates.getModel().getModelId())
+                    .orElseThrow(() -> new IllegalArgumentException("Model not found: " + vehicleUpdates.getModel().getModelId()));
+            existingVehicle.setModel(newModel);
+        }
+        if (vehicleUpdates.getStation() != null && vehicleUpdates.getStation().getStationId() != null) {
+            Station newStation = stationRepository.findById(vehicleUpdates.getStation().getStationId())
+                    .orElseThrow(() -> new IllegalArgumentException("Station not found: " + vehicleUpdates.getStation().getStationId()));
+            existingVehicle.setStation(newStation);
+        }
 
         Vehicle updatedVehicle = vehicleRepository.save(existingVehicle);
 

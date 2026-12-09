@@ -7,24 +7,24 @@ import './CustomerDashboardPage.css';
 
 const actionCards = [
   {
-    title: 'Đặt xe ngay',
-    description: 'Chọn trạm, loại xe và giờ nhận trả phù hợp lịch trình.',
-    cta: 'Bắt đầu đặt xe',
-    href: '/bookings/create',
+    title: 'Thuê xe (Tạo hợp đồng)',
+    description: 'Chọn trạm, dòng xe điện và ký hợp đồng thuê xe trực tiếp không qua bước trung gian.',
+    cta: 'Tạo hợp đồng thuê xe',
+    href: '/contracts/create',
     accent: 'primary',
   },
   {
-    title: 'Theo dõi booking',
-    description: 'Xem trạng thái chuyến đi, lịch sử thanh toán và hóa đơn.',
-    cta: 'Lịch sử chuyến đi',
-    href: '/bookings/history',
+    title: 'Đặt lịch trạm sạc (Booking)',
+    description: 'Giữ chỗ trụ sạc AC/DC theo khung giờ cho xe thuê EVR hoặc xe điện cá nhân.',
+    cta: 'Đặt trụ sạc ngay',
+    href: '/bookings/create',
     accent: 'teal',
   },
   {
-    title: 'Cập nhật hồ sơ',
-    description: 'Giữ thông tin cá nhân, giấy tờ và phương thức thanh toán luôn chính xác.',
-    cta: 'Quản lý hồ sơ',
-    href: '/profile',
+    title: 'Hợp đồng & Lịch sử',
+    description: 'Theo dõi hợp đồng thuê xe, lịch đặt trạm sạc, hóa đơn thanh toán và hồ sơ.',
+    cta: 'Xem hợp đồng của tôi',
+    href: '/contracts/history',
     accent: 'purple',
   },
 ];
@@ -46,31 +46,13 @@ const CustomerDashboardPage = () => {
           <div>
             <span className="customer-dashboard__eyebrow">{greeting}</span>
             <h1>Xin chào, {user?.name || 'khách hàng EVR'}!</h1>
-            <p>Chuẩn bị cho hành trình tiếp theo với thông tin, lịch trình và ưu đãi được cá nhân hóa.</p>
+            <p>Quản lý hợp đồng thuê xe điện trực tiếp và đặt lịch trụ sạc tại mọi chi nhánh EVR.</p>
           </div>
           <div className="customer-dashboard__next-booking">
-            <span>Chuyến đi sắp tới</span>
-            <strong>Chưa có lịch</strong>
-            <Link to="/bookings/create">Đặt ngay</Link>
+            <span>Thao tác nhanh</span>
+            <strong>Thuê xe / Đặt sạc</strong>
+            <Link to="/contracts/create">Tạo hợp đồng ngay →</Link>
           </div>
-        </section>
-
-        <section className="customer-dashboard__metrics">
-          <article>
-            <span>Tổng quãng đường</span>
-            <strong>0 km</strong>
-            <p>Hãy bắt đầu chuyến đi đầu tiên của bạn.</p>
-          </article>
-          <article>
-            <span>Điểm thành viên</span>
-            <strong>120</strong>
-            <p>Tích điểm khi hoàn thành mỗi chuyến đi.</p>
-          </article>
-          <article>
-            <span>Đã tiết kiệm</span>
-            <strong>0 ₫</strong>
-            <p>Tận dụng ưu đãi và gói thuê linh hoạt.</p>
-          </article>
         </section>
 
         <section className="customer-dashboard__actions">
@@ -88,17 +70,21 @@ const CustomerDashboardPage = () => {
         <section className="customer-dashboard__links">
           <h2>Các tiện ích nhanh</h2>
           <div className="customer-dashboard__grid">
+            <Link to="/bookings/history">
+              <span>Lịch sử đặt trạm sạc</span>
+              <small>Xem trạng thái phiên sạc và hóa đơn kWh</small>
+            </Link>
             <Link to="/stations">
-              <span>Trạm gần bạn</span>
-              <small>Tìm trạm phù hợp cho việc giao nhận xe</small>
+              <span>Trạm &amp; Trụ sạc</span>
+              <small>Tìm trạm gần bạn và xem danh sách trụ sạc trống</small>
             </Link>
             <Link to="/vehicles/search">
-              <span>Dòng xe yêu thích</span>
+              <span>Dòng xe điện EVR</span>
               <small>Lọc theo mẫu xe, phạm vi, mức pin</small>
             </Link>
             <Link to="/dashboard/analytics">
               <span>Analytics cá nhân</span>
-              <small>So sánh mức sử dụng và chi phí theo thời gian</small>
+              <small>Theo dõi chi tiêu thuê xe &amp; sạc điện</small>
             </Link>
           </div>
         </section>
@@ -108,4 +94,3 @@ const CustomerDashboardPage = () => {
 };
 
 export default CustomerDashboardPage;
-

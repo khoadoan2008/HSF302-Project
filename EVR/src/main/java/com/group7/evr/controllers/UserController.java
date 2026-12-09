@@ -91,14 +91,16 @@ public class UserController {
             userService.verifyEmailToken(token);
             URI redirectUri = UriComponentsBuilder.fromUriString(loginRedirectUrl)
                     .queryParam("verified", "true")
-                    .build(true)
+                    .encode()
+                    .build()
                     .toUri();
             return ResponseEntity.status(HttpStatus.FOUND).location(redirectUri).build();
         } catch (RuntimeException ex) {
             URI redirectUri = UriComponentsBuilder.fromUriString(loginRedirectUrl)
                     .queryParam("verified", "false")
                     .queryParam("reason", ex.getMessage())
-                    .build(true)
+                    .encode()
+                    .build()
                     .toUri();
             return ResponseEntity.status(HttpStatus.FOUND).location(redirectUri).build();
         }

@@ -1,12 +1,12 @@
-import { useState } from 'react';
 import AdminHeader from '../Header/AdminHeader';
 import AdminSidebar from '../Sidebar/AdminSidebar';
 import Footer from '../Footer';
+import { useSidebarCollapsed } from '../useSidebarCollapsed';
 
 import './AdminLayout.css';
 
 const AdminLayout = ({ children }) => {
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapsed();
 
   return (
     <div className="admin-shell">

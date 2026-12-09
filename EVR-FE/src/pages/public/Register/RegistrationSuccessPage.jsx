@@ -39,8 +39,8 @@ const RegistrationSuccessPage = () => {
                 />
                 <defs>
                   <linearGradient id="gradient" x1="0" y1="0" x2="80" y2="80">
-                    <stop offset="0%" stopColor="#00d1ff" />
-                    <stop offset="100%" stopColor="#15ffb3" />
+                    <stop offset="0%" stopColor="var(--evr-primary)" />
+                    <stop offset="100%" stopColor="var(--evr-primary-hover)" />
                   </linearGradient>
                 </defs>
               </svg>

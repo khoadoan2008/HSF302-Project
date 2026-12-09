@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { bookingService } from '@services/booking.service';
+import { contractService } from '@services/contract.service';
 import { useAuth } from '@contexts/AuthContext';
 import CustomerLayout from '@components/layout/CustomerLayout/CustomerLayout';
 import FormInput from '@components/forms/FormInput/FormInput';
@@ -68,13 +68,13 @@ const fallbackModelImage = (vehicle) => {
   const normalized = modelCode.toLowerCase().replace(/\s+/g, '');
 
   if (normalized.includes('urban') || normalized.includes('compact')) {
-    return '/images/models/urban-compact.svg';
+    return '/images/vehicles/urban-compact.svg';
   }
   if (normalized.includes('executive') || normalized.includes('sedan')) {
-    return '/images/models/executive-sedan.svg';
+    return '/images/vehicles/executive-sedan.svg';
   }
   if (normalized.includes('adventure') || normalized.includes('suv')) {
-    return '/images/models/adventure-suv.svg';
+    return '/images/vehicles/adventure-suv.svg';
   }
 
   return '/images/models/default-vehicle.svg';
@@ -99,7 +99,7 @@ const ModifyBookingPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [booking, setBooking] = useState(null);
+  const [contract, setContract] = useState(null);
   const [bookedSlots, setBookedSlots] = useState([]);
   const [formData, setFormData] = useState({
     startTime: '',
@@ -111,10 +111,10 @@ const ModifyBookingPage = () => {
   const [success, setSuccess] = useState(null);
 
   useEffect(() => {
-    const fetchBooking = async () => {
+    const fetchContract = async () => {
       try {
-        const data = await bookingService.getBooking(id);
-        setBooking(data);
+        const data = await contractService.getContract(id);
+        setContract(data);
         if (data) {
           setFormData({
             startTime: formatLocalDateTimeInput(data.startTime),
@@ -122,28 +122,28 @@ const ModifyBookingPage = () => {
           });
         }
       } catch (err) {
-        setError(err.response?.data?.message || 'Không thể tải thông tin booking.');
+        setError(err.response?.data?.message || 'Không thể tải thông tin hợp đồng.');
       } finally {
         setLoading(false);
       }
     };
 
-    fetchBooking();
+    fetchContract();
   }, [id]);
 
   const dailyRate = useMemo(
-    () => Number(booking?.vehicle?.model?.basePrice) || DEFAULT_PRICE_PER_DAY,
-    [booking]
+    () => Number(contract?.vehicle?.model?.basePrice) || DEFAULT_PRICE_PER_DAY,
+    [contract]
   );
 
   useEffect(() => {
-    if (!booking?.vehicle?.vehicleId) return;
+    if (!contract?.vehicle?.vehicleId) return;
     let mounted = true;
-    bookingService
-      .getVehicleBookedSlots(booking.vehicle.vehicleId)
+    contractService
+      .getVehicleBookedSlots(contract.vehicle.vehicleId)
       .then((allSlots) => {
         if (mounted && Array.isArray(allSlots)) {
-          setBookedSlots(allSlots.filter((s) => s.bookingId !== booking.bookingId));
+          setBookedSlots(allSlots.filter((s) => s.contractId !== contract.contractId));
         }
       })
       .catch(() => {
@@ -152,10 +152,10 @@ const ModifyBookingPage = () => {
     return () => {
       mounted = false;
     };
-  }, [booking?.vehicle?.vehicleId, booking?.bookingId]);
+  }, [contract?.vehicle?.vehicleId, contract?.contractId]);
 
   const conflictingSlot = useMemo(() => {
-    const effectiveStart = formData.startTime || booking?.startTime;
+    const effectiveStart = formData.startTime || contract?.startTime;
     if (!effectiveStart || !formData.endTime || bookedSlots.length === 0) return null;
     const newStart = new Date(effectiveStart).getTime();
     const newEnd = new Date(formData.endTime).getTime();
@@ -168,10 +168,10 @@ const ModifyBookingPage = () => {
         return newStart - TURNOVER_BUFFER_MS < slotEnd && newEnd + TURNOVER_BUFFER_MS > slotStart;
       }) || null
     );
-  }, [formData.startTime, booking?.startTime, formData.endTime, bookedSlots]);
+  }, [formData.startTime, contract?.startTime, formData.endTime, bookedSlots]);
 
   const rentalSummary = useMemo(() => {
-    const effectiveStart = formData.startTime || booking?.startTime;
+    const effectiveStart = formData.startTime || contract?.startTime;
     if (!effectiveStart || !formData.endTime) {
       return { duration: 0, total: 0 };
     }
@@ -184,7 +184,7 @@ const ModifyBookingPage = () => {
     const duration = Math.max(1, Math.ceil(milliseconds / (1000 * 60 * 60 * 24)));
     const total = duration * dailyRate;
     return { duration, total };
-  }, [formData.startTime, booking?.startTime, formData.endTime, dailyRate]);
+  }, [formData.startTime, contract?.startTime, formData.endTime, dailyRate]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -211,13 +211,13 @@ const ModifyBookingPage = () => {
         endTime: formData.endTime,
         totalPrice: rentalSummary.total,
       };
-      await bookingService.modifyBooking(id, updates, user.userId);
-      setSuccess('Cập nhật booking thành công!');
+      await contractService.modifyContract(id, updates, user.userId);
+      setSuccess('Cập nhật hợp đồng thuê xe thành công!');
       setTimeout(() => {
-        navigate(`/bookings/${id}`);
+        navigate(`/contracts/${id}`);
       }, 1500);
     } catch (err) {
-      setError(err.response?.data?.message || 'Không thể cập nhật booking.');
+      setError(err.response?.data?.message || 'Không thể cập nhật hợp đồng.');
     } finally {
       setSaving(false);
     }
@@ -235,15 +235,15 @@ const ModifyBookingPage = () => {
     );
   }
 
-  if (!booking) {
+  if (!contract) {
     return (
       <CustomerLayout>
         <div className="modify-booking">
           <div className="modify-booking__empty">
-            <h2>Không tìm thấy booking</h2>
-            <p>Booking bạn đang tìm kiếm không tồn tại hoặc đã bị xóa.</p>
-            <button onClick={() => navigate('/bookings/history')} className="btn btn-primary">
-              Quay lại lịch sử
+            <h2>Không tìm thấy hợp đồng</h2>
+            <p>Hợp đồng thuê xe bạn đang tìm kiếm không tồn tại hoặc đã bị xóa.</p>
+            <button onClick={() => navigate('/contracts/history')} className="btn btn-primary">
+              Quay lại danh sách
             </button>
           </div>
         </div>
@@ -251,16 +251,16 @@ const ModifyBookingPage = () => {
     );
   }
 
-  const vehicleImage = getModelImage(booking.vehicle);
+  const vehicleImage = getModelImage(contract.vehicle);
 
   return (
     <CustomerLayout>
       <div className="modify-booking">
         <div className="modify-booking__header">
           <div>
-            <span className="modify-booking__eyebrow">Chỉnh sửa booking</span>
-            <h1>Booking #{booking.bookingId}</h1>
-            <p>Điều chỉnh thời gian trả xe và cập nhật chi phí</p>
+            <span className="modify-booking__eyebrow">Chỉnh sửa hợp đồng</span>
+            <h1>Hợp đồng #{contract.contractId}</h1>
+            <p>Điều chỉnh thời gian thuê xe và cập nhật chi phí hợp đồng</p>
           </div>
         </div>
 
@@ -273,29 +273,29 @@ const ModifyBookingPage = () => {
               <h2>Thông tin xe</h2>
               <div className="modify-booking__vehicle-card">
                 <div className="modify-booking__vehicle-image">
-                  <img src={vehicleImage} alt={booking.vehicle?.model?.modelName || 'EVR Vehicle'} />
+                  <img src={vehicleImage} alt={contract.vehicle?.model?.modelName || 'EVR Vehicle'} />
                 </div>
                 <div className="modify-booking__vehicle-info">
                   <div className="modify-booking__vehicle-header">
                     <div>
-                      <h3>{booking.vehicle?.model?.modelName || booking.vehicle?.model?.name || 'Mẫu xe EV'}</h3>
-                      <p className="modify-booking__vehicle-plate">Biển số: {booking.vehicle?.plateNumber || '—'}</p>
+                      <h3>{contract.vehicle?.model?.modelName || contract.vehicle?.model?.name || 'Mẫu xe EV'}</h3>
+                      <p className="modify-booking__vehicle-plate">Biển số: {contract.vehicle?.plateNumber || '—'}</p>
                     </div>
-                    {booking.vehicle?.model?.brand && (
-                      <span className="modify-booking__vehicle-brand">{booking.vehicle.model.brand}</span>
+                    {contract.vehicle?.model?.brand && (
+                      <span className="modify-booking__vehicle-brand">{contract.vehicle.model.brand}</span>
                     )}
                   </div>
                   <div className="modify-booking__vehicle-specs">
                     <div className="modify-booking__spec-item">
                       <span className="modify-booking__spec-label">Mức pin</span>
                       <strong className="modify-booking__spec-value">
-                        {booking.vehicle?.batteryLevel ?? 0}%
+                        {contract.vehicle?.batteryLevel ?? 0}%
                       </strong>
                     </div>
                     <div className="modify-booking__spec-item">
                       <span className="modify-booking__spec-label">Trạng thái</span>
                       <strong className="modify-booking__spec-value">
-                        {booking.vehicle?.status || '—'}
+                        {contract.vehicle?.status || '—'}
                       </strong>
                     </div>
                   </div>
@@ -309,25 +309,25 @@ const ModifyBookingPage = () => {
                 <div className="modify-booking__current-card">
                   <span className="modify-booking__current-label">Thời gian nhận</span>
                   <strong className="modify-booking__current-value">
-                    {formatDate(booking.startTime)}
+                    {formatDate(contract.startTime)}
                   </strong>
                 </div>
                 <div className="modify-booking__current-card">
                   <span className="modify-booking__current-label">Thời gian trả (hiện tại)</span>
                   <strong className="modify-booking__current-value">
-                    {formatDate(booking.endTime)}
+                    {formatDate(contract.endTime)}
                   </strong>
                 </div>
                 <div className="modify-booking__current-card">
                   <span className="modify-booking__current-label">Trạm nhận xe</span>
                   <strong className="modify-booking__current-value">
-                    {booking.station?.name || '—'}
+                    {contract.station?.name || '—'}
                   </strong>
                 </div>
                 <div className="modify-booking__current-card">
                   <span className="modify-booking__current-label">Chi phí hiện tại</span>
                   <strong className="modify-booking__current-value">
-                    {booking.totalPrice ? `${booking.totalPrice.toLocaleString('vi-VN')} ₫` : '—'}
+                    {contract.totalPrice ? `${Number(contract.totalPrice).toLocaleString('vi-VN')} ₫` : '—'}
                   </strong>
                 </div>
               </div>
@@ -343,12 +343,12 @@ const ModifyBookingPage = () => {
                     type="datetime-local"
                     value={formData.startTime}
                     onChange={handleChange}
-                    disabled={booking.bookingStatus !== 'PENDING'}
+                    disabled={contract.status !== 'PENDING'}
                     required
                     helperText={
-                      booking.bookingStatus === 'PENDING'
-                        ? 'Bạn có thể điều chỉnh thời gian nhận xe khi đơn đang chờ duyệt.'
-                        : 'Chỉ có thể thay đổi thời gian nhận xe khi đơn đang ở trạng thái PENDING.'
+                      contract.status === 'PENDING'
+                        ? 'Bạn có thể điều chỉnh thời gian nhận xe khi hợp đồng đang chờ nhận xe.'
+                        : 'Chỉ có thể thay đổi thời gian nhận xe khi hợp đồng ở trạng thái PENDING.'
                     }
                   />
                 </div>
@@ -363,7 +363,7 @@ const ModifyBookingPage = () => {
                     rules={{
                       required: true,
                       custom: (value) => {
-                        const effectiveStart = formData.startTime || booking.startTime;
+                        const effectiveStart = formData.startTime || contract.startTime;
                         if (effectiveStart && value) {
                           const start = new Date(effectiveStart);
                           const end = new Date(value);
@@ -380,7 +380,7 @@ const ModifyBookingPage = () => {
 
                 {conflictingSlot && (
                   <div className="alert alert-danger my-2" role="alert">
-                    <strong>Thời gian trùng với lịch đặt khác (kèm 30 phút đệm bàn giao/sạc):</strong>{' '}
+                    <strong>Thời gian trùng với hợp đồng khác (kèm 30 phút đệm bàn giao/sạc):</strong>{' '}
                     {formatDate(conflictingSlot.startTime)} – {formatDate(conflictingSlot.endTime)}.
                     Vui lòng điều chỉnh lại thời gian.
                   </div>
@@ -392,12 +392,12 @@ const ModifyBookingPage = () => {
                     className="btn btn-primary"
                     disabled={saving || Boolean(conflictingSlot)}
                   >
-                    {saving ? <LoadingSpinner size="sm" /> : 'Cập nhật booking'}
+                    {saving ? <LoadingSpinner size="sm" /> : 'Cập nhật hợp đồng'}
                   </button>
                   <button
                     type="button"
                     className="btn btn-outline-secondary"
-                    onClick={() => navigate(`/bookings/${id}`)}
+                    onClick={() => navigate(`/contracts/${id}`)}
                   >
                     Hủy
                   </button>
@@ -418,15 +418,15 @@ const ModifyBookingPage = () => {
               {rentalSummary.duration === 0 && (
                 <p className="modify-booking__summary-hint">Chọn thời gian trả xe mới để xem giá</p>
               )}
-              {rentalSummary.duration > 0 && booking.totalPrice && (
+              {rentalSummary.duration > 0 && contract.totalPrice && (
                 <div className="modify-booking__summary-diff">
-                  {rentalSummary.total > booking.totalPrice ? (
+                  {rentalSummary.total > Number(contract.totalPrice) ? (
                     <span className="modify-booking__summary-increase">
-                      +{(rentalSummary.total - booking.totalPrice).toLocaleString('vi-VN')} ₫
+                      +{(rentalSummary.total - Number(contract.totalPrice)).toLocaleString('vi-VN')} ₫
                     </span>
-                  ) : rentalSummary.total < booking.totalPrice ? (
+                  ) : rentalSummary.total < Number(contract.totalPrice) ? (
                     <span className="modify-booking__summary-decrease">
-                      -{(booking.totalPrice - rentalSummary.total).toLocaleString('vi-VN')} ₫
+                      -{(Number(contract.totalPrice) - rentalSummary.total).toLocaleString('vi-VN')} ₫
                     </span>
                   ) : (
                     <span className="modify-booking__summary-same">Không thay đổi</span>
@@ -436,13 +436,13 @@ const ModifyBookingPage = () => {
             </div>
 
             <div className="modify-booking__summary-card">
-              <h3>Lịch đặt khác của xe này</h3>
+              <h3>Lịch hợp đồng khác của xe này</h3>
               {bookedSlots.length === 0 ? (
-                <p className="modify-booking__summary-hint">Chưa có lịch đặt nào khác cho xe này.</p>
+                <p className="modify-booking__summary-hint">Chưa có hợp đồng nào khác cho xe này.</p>
               ) : (
                 <ul className="modify-booking__notes">
                   {bookedSlots.map((slot) => (
-                    <li key={slot.bookingId}>
+                    <li key={slot.contractId}>
                       {formatDate(slot.startTime)} – {formatDate(slot.endTime)} ({slot.status})
                     </li>
                   ))}

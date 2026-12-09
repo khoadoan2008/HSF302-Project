@@ -1,8 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@contexts/AuthContext';
 import { feedbackService } from '@services/feedback.service';
 import { complaintService } from '@services/complaint.service';
-import { bookingService } from '@services/booking.service';
+import { contractService } from '@services/contract.service';
 import CustomerLayout from '@components/layout/CustomerLayout/CustomerLayout';
 import LoadingSpinner from '@components/common/LoadingSpinner';
 import ErrorMessage from '@components/common/ErrorMessage';
@@ -15,12 +15,13 @@ import './FeedbackComplaintPage.css';
 
 const FeedbackComplaintPage = () => {
   const { user } = useAuth();
+  const userId = user?.userId;
   const [activeTab, setActiveTab] = useState('feedback');
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
-  const [bookings, setBookings] = useState([]);
+  const [contracts, setContracts] = useState([]);
   const [userFeedbacks, setUserFeedbacks] = useState([]);
   const [userComplaints, setUserComplaints] = useState([]);
 
@@ -38,71 +39,55 @@ const FeedbackComplaintPage = () => {
     issueDescription: '',
   });
 
-  useEffect(() => {
-    if (user?.userId) {
-      loadBookings();
-      loadUserFeedbacks();
-      loadUserComplaints();
-    }
-  }, [user?.userId]);
-
-  const loadBookings = async () => {
-    if (!user?.userId) return;
+  const loadContracts = useCallback(async () => {
+    if (!userId) return;
     setLoading(true);
     setError(null);
     try {
-      const data = await bookingService.getUserBookings(user.userId);
-      console.log('Loaded bookings:', data); // Debug log
-      
-      // Handle different response structures
-      let bookingsList = data;
+      const data = await contractService.getUserContracts(userId);
+      let list = data;
       if (data && typeof data === 'object' && !Array.isArray(data)) {
-        bookingsList = data.data || data.content || data.bookings || [];
+        list = data.data || data.content || data.contracts || [];
       }
-      
-      // Filter only completed/confirmed bookings that should have contracts
-      const completedBookings = Array.isArray(bookingsList) 
-        ? bookingsList.filter(b => 
-            b.bookingStatus === 'COMPLETED' || 
-            b.bookingStatus === 'CONFIRMED' ||
-            b.bookingStatus === 'Completed' ||
-            b.bookingStatus === 'Confirmed'
-          )
+      const eligible = Array.isArray(list)
+        ? list.filter((c) => ['COMPLETED', 'ACTIVE', 'Completed', 'Active'].includes(c.status))
         : [];
-      
-      console.log('Filtered bookings:', completedBookings); // Debug log
-      setBookings(completedBookings);
-      
-      if (completedBookings.length === 0) {
-        setError('Bạn chưa có booking nào đã hoàn thành để gửi feedback/khiếu nại.');
+      setContracts(eligible);
+      if (eligible.length === 0) {
+        setError('Bạn chưa có hợp đồng thuê xe nào đang hoạt động hoặc đã hoàn thành để gửi feedback/khiếu nại.');
       }
     } catch (err) {
-      console.error('Error loading bookings:', err);
-      setError(err?.response?.data?.message || err?.message || 'Không thể tải danh sách booking.');
+      setError(err?.response?.data?.message || err?.message || 'Không thể tải danh sách hợp đồng.');
     } finally {
       setLoading(false);
     }
-  };
+  }, [userId]);
 
-  const loadUserFeedbacks = async () => {
-    if (!user?.userId) return;
+  const loadUserFeedbacks = useCallback(async () => {
+    if (!userId) return;
     try {
-      const data = await feedbackService.getUserFeedback(user.userId);
+      const data = await feedbackService.getUserFeedback(userId);
       setUserFeedbacks(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Error loading feedbacks:', err);
     }
-  };
+  }, [userId]);
 
-  const loadUserComplaints = async () => {
-    if (!user?.userId) return;
+  const loadUserComplaints = useCallback(async () => {
+    if (!userId) return;
     try {
-      const data = await complaintService.getUserComplaints(user.userId);
+      const data = await complaintService.getUserComplaints(userId);
       setUserComplaints(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error('Error loading complaints:', err);
     }
-  };
+  }, [userId]);
+
+  useEffect(() => {
+    loadContracts();
+    loadUserFeedbacks();
+    loadUserComplaints();
+  }, [loadContracts, loadUserFeedbacks, loadUserComplaints]);
 
   const handleFeedbackSubmit = async (e) => {
     e.preventDefault();
@@ -236,25 +221,21 @@ const FeedbackComplaintPage = () => {
               <h2>Gửi Feedback</h2>
               <form onSubmit={handleFeedbackSubmit}>
                 <FormSelect
-                  label="Chọn booking"
+                  label="Chọn hợp đồng thuê xe"
                   value={feedbackForm.contractId}
                   onChange={(e) => setFeedbackForm({ ...feedbackForm, contractId: e.target.value })}
                   required
                   disabled={submitting || loading}
                 >
-                  <option value="">-- Chọn booking --</option>
-                  {bookings.length === 0 ? (
-                    <option value="" disabled>Không có booking nào</option>
+                  <option value="">-- Chọn hợp đồng --</option>
+                  {contracts.length === 0 ? (
+                    <option value="" disabled>Không có hợp đồng nào</option>
                   ) : (
-                    bookings.map((booking) => {
-                      const contractId = booking.contract?.contractId || booking.contractId || booking.bookingId;
-                      const bookingId = booking.bookingId || booking.id;
-                      return (
-                        <option key={bookingId} value={contractId}>
-                          Booking #{bookingId} - {formatDate(booking.startTime)} đến {formatDate(booking.endTime)}
-                        </option>
-                      );
-                    })
+                    contracts.map((contract) => (
+                      <option key={contract.contractId} value={contract.contractId}>
+                        Hợp đồng #{contract.contractId} - {formatDate(contract.startTime)} đến {formatDate(contract.endTime)}
+                      </option>
+                    ))
                   )}
                 </FormSelect>
 
@@ -338,25 +319,21 @@ const FeedbackComplaintPage = () => {
               <h2>Gửi Khiếu nại</h2>
               <form onSubmit={handleComplaintSubmit}>
                 <FormSelect
-                  label="Chọn booking"
+                  label="Chọn hợp đồng thuê xe"
                   value={complaintForm.contractId}
                   onChange={(e) => setComplaintForm({ ...complaintForm, contractId: e.target.value })}
                   required
                   disabled={submitting || loading}
                 >
-                  <option value="">-- Chọn booking --</option>
-                  {bookings.length === 0 ? (
-                    <option value="" disabled>Không có booking nào</option>
+                  <option value="">-- Chọn hợp đồng --</option>
+                  {contracts.length === 0 ? (
+                    <option value="" disabled>Không có hợp đồng nào</option>
                   ) : (
-                    bookings.map((booking) => {
-                      const contractId = booking.contract?.contractId || booking.contractId || booking.bookingId;
-                      const bookingId = booking.bookingId || booking.id;
-                      return (
-                        <option key={bookingId} value={contractId}>
-                          Booking #{bookingId} - {formatDate(booking.startTime)} đến {formatDate(booking.endTime)}
-                        </option>
-                      );
-                    })
+                    contracts.map((contract) => (
+                      <option key={contract.contractId} value={contract.contractId}>
+                        Hợp đồng #{contract.contractId} - {formatDate(contract.startTime)} đến {formatDate(contract.endTime)}
+                      </option>
+                    ))
                   )}
                 </FormSelect>
 

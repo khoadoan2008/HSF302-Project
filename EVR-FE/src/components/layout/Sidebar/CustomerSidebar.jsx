@@ -9,8 +9,10 @@ const CustomerSidebar = ({ collapsed }) => {
   const menu = useMemo(
     () => [
       { path: '/dashboard', label: 'Tổng quan', icon: 'compass' },
-      { path: '/bookings/create', label: 'Đặt xe', icon: 'car' },
-      { path: '/bookings/history', label: 'Lịch sử', icon: 'calendar' },
+      { path: '/contracts/create', label: 'Thuê xe (Hợp đồng)', icon: 'car' },
+      { path: '/contracts/history', label: 'Hợp đồng của tôi', icon: 'calendar' },
+      { path: '/bookings/create', label: 'Đặt trạm sạc', icon: 'car' },
+      { path: '/bookings/history', label: 'Lịch sử sạc', icon: 'calendar' },
       { path: '/dashboard/analytics', label: 'Analytics', icon: 'pie-chart' },
       { path: '/profile', label: 'Hồ sơ', icon: 'user' },
     ],

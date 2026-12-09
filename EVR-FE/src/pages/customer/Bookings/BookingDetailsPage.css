@@ -14,20 +14,20 @@
 .booking-details__empty {
   text-align: center;
   padding: 3rem 2rem;
-  background: #ffffff;
+  background: var(--evr-surface);
   border-radius: 16px;
-  border: 1px solid rgba(15, 40, 80, 0.12);
-  box-shadow: 0 4px 12px rgba(15, 40, 80, 0.08);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 4px 12px rgba(10, 37, 64, 0.08);
 }
 
 .booking-details__empty h2 {
   margin: 0 0 0.5rem;
-  color: #0a2540;
+  color: var(--evr-text);
 }
 
 .booking-details__empty p {
   margin: 0 0 1.5rem;
-  color: rgba(10, 37, 64, 0.65);
+  color: var(--evr-muted);
 }
 
 .booking-details__header {
@@ -38,8 +38,8 @@
   padding: 2rem;
   background: linear-gradient(135deg, rgba(245, 249, 255, 0.95), rgba(225, 238, 255, 0.9));
   border-radius: 20px;
-  border: 1px solid rgba(15, 40, 80, 0.12);
-  box-shadow: 0 4px 12px rgba(15, 40, 80, 0.08);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 4px 12px rgba(10, 37, 64, 0.08);
 }
 
 .booking-details__eyebrow {
@@ -50,20 +50,20 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
   font-size: 0.7rem;
-  color: rgba(15, 40, 80, 0.7);
+  color: var(--evr-muted);
   margin-bottom: 0.5rem;
 }
 
 .booking-details__header h1 {
   margin: 0 0 0.5rem;
   font-size: clamp(1.75rem, 2.5vw, 2.25rem);
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 700;
 }
 
 .booking-details__header p {
   margin: 0;
-  color: rgba(10, 37, 64, 0.65);
+  color: var(--evr-muted);
   font-size: 0.95rem;
 }
 
@@ -84,27 +84,27 @@
 
 .booking-details__status.status--completed {
   background: rgba(0, 181, 123, 0.18);
-  color: #009968;
+  color: var(--evr-success);
 }
 
 .booking-details__status.status--confirmed {
   background: rgba(0, 140, 255, 0.18);
-  color: #006fd6;
+  color: var(--evr-info);
 }
 
 .booking-details__status.status--pending {
   background: rgba(255, 184, 0, 0.22);
-  color: #c98500;
+  color: var(--evr-warning);
 }
 
 .booking-details__status.status--cancelled {
   background: rgba(108, 117, 125, 0.18);
-  color: #6c757d;
+  color: var(--evr-muted);
 }
 
 .booking-details__status.status--denied {
   background: rgba(220, 53, 69, 0.18);
-  color: #dc3545;
+  color: var(--evr-danger);
 }
 
 .booking-details__content {
@@ -122,16 +122,16 @@
 .booking-details__main h2 {
   margin: 0 0 1rem;
   font-size: 1.5rem;
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 600;
 }
 
 .booking-details__vehicle {
-  background: #ffffff;
+  background: var(--evr-surface);
   border-radius: 16px;
   padding: 2rem;
-  border: 1px solid rgba(15, 40, 80, 0.12);
-  box-shadow: 0 4px 12px rgba(15, 40, 80, 0.08);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 4px 12px rgba(10, 37, 64, 0.08);
 }
 
 .booking-details__vehicle-card {
@@ -146,8 +146,8 @@
   aspect-ratio: 4/3;
   border-radius: 12px;
   overflow: hidden;
-  background: linear-gradient(135deg, rgba(0, 209, 255, 0.1), rgba(21, 255, 179, 0.08));
-  border: 1px solid rgba(15, 40, 80, 0.1);
+  background: var(--evr-hero);
+  border: 1px solid var(--evr-border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -176,21 +176,21 @@
 .booking-details__vehicle-header h3 {
   margin: 0 0 0.5rem;
   font-size: 1.75rem;
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 700;
 }
 
 .booking-details__vehicle-plate {
   margin: 0;
   font-size: 1rem;
-  color: rgba(10, 37, 64, 0.65);
+  color: var(--evr-muted);
 }
 
 .booking-details__vehicle-brand {
   padding: 0.35rem 0.85rem;
   border-radius: 8px;
-  background: rgba(0, 209, 255, 0.1);
-  color: #0a2540;
+  background: var(--evr-mint-tint);
+  color: var(--evr-text);
   font-size: 0.85rem;
   font-weight: 600;
   white-space: nowrap;
@@ -207,31 +207,31 @@
   flex-direction: column;
   gap: 0.5rem;
   padding: 1rem;
-  background: rgba(245, 249, 255, 0.5);
+  background: var(--evr-surface);
   border-radius: 10px;
-  border: 1px solid rgba(15, 40, 80, 0.08);
+  border: 1px solid var(--evr-border);
 }
 
 .booking-details__spec-label {
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: rgba(10, 37, 64, 0.6);
+  color: var(--evr-muted);
   font-weight: 600;
 }
 
 .booking-details__spec-value {
   font-size: 1.25rem;
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 700;
 }
 
 .booking-details__trip {
-  background: #ffffff;
+  background: var(--evr-surface);
   border-radius: 16px;
   padding: 2rem;
-  border: 1px solid rgba(15, 40, 80, 0.12);
-  box-shadow: 0 4px 12px rgba(15, 40, 80, 0.08);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 4px 12px rgba(10, 37, 64, 0.08);
 }
 
 .booking-details__trip-grid {
@@ -242,9 +242,9 @@
 
 .booking-details__trip-card {
   padding: 1.25rem;
-  background: rgba(245, 249, 255, 0.5);
+  background: var(--evr-surface);
   border-radius: 12px;
-  border: 1px solid rgba(15, 40, 80, 0.08);
+  border: 1px solid var(--evr-border);
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
@@ -254,28 +254,28 @@
   font-size: 0.75rem;
   text-transform: uppercase;
   letter-spacing: 0.1em;
-  color: rgba(10, 37, 64, 0.6);
+  color: var(--evr-muted);
   font-weight: 600;
 }
 
 .booking-details__trip-value {
   font-size: 1.1rem;
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 600;
 }
 
 .booking-details__trip-detail {
   margin: 0;
   font-size: 0.85rem;
-  color: rgba(10, 37, 64, 0.65);
+  color: var(--evr-muted);
 }
 
 .booking-details__payment {
-  background: #ffffff;
+  background: var(--evr-surface);
   border-radius: 16px;
   padding: 2rem;
-  border: 1px solid rgba(15, 40, 80, 0.12);
-  box-shadow: 0 4px 12px rgba(15, 40, 80, 0.08);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 4px 12px rgba(10, 37, 64, 0.08);
 }
 
 .booking-details__payment-card {
@@ -293,30 +293,30 @@
 
 .booking-details__payment-row span {
   font-size: 0.9rem;
-  color: rgba(10, 37, 64, 0.7);
+  color: var(--evr-muted);
 }
 
 .booking-details__payment-row strong {
   font-size: 1.1rem;
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 600;
 }
 
 .booking-details__payment-row--total {
   padding-top: 1rem;
-  border-top: 2px solid rgba(15, 40, 80, 0.12);
+  border-top: 2px solid var(--evr-border);
   margin-top: 0.5rem;
 }
 
 .booking-details__payment-row--total span {
   font-size: 1.1rem;
   font-weight: 600;
-  color: #0a2540;
+  color: var(--evr-text);
 }
 
 .booking-details__payment-row--total strong {
   font-size: 1.5rem;
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 700;
 }
 
@@ -333,17 +333,17 @@
 }
 
 .booking-details__sidebar-card {
-  background: #ffffff;
+  background: var(--evr-surface);
   border-radius: 16px;
   padding: 1.5rem;
-  border: 1px solid rgba(15, 40, 80, 0.12);
-  box-shadow: 0 4px 12px rgba(15, 40, 80, 0.08);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 4px 12px rgba(10, 37, 64, 0.08);
 }
 
 .booking-details__sidebar-card h3 {
   margin: 0 0 1rem;
   font-size: 1.1rem;
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 600;
 }
 
@@ -358,7 +358,7 @@
   justify-content: space-between;
   align-items: center;
   padding: 0.75rem 0;
-  border-bottom: 1px solid rgba(15, 40, 80, 0.08);
+  border-bottom: 1px solid var(--evr-border);
 }
 
 .booking-details__info-item:last-child {
@@ -367,12 +367,12 @@
 
 .booking-details__info-item span {
   font-size: 0.9rem;
-  color: rgba(10, 37, 64, 0.65);
+  color: var(--evr-muted);
 }
 
 .booking-details__info-item strong {
   font-size: 0.95rem;
-  color: #0a2540;
+  color: var(--evr-text);
   font-weight: 600;
 }
 
@@ -393,30 +393,30 @@
 }
 
 .booking-details__actions .btn-primary {
-  background: linear-gradient(135deg, #00d1ff 0%, #15ffb3 100%);
-  color: #0a2540;
+  background: var(--evr-primary);
+  color: var(--evr-on-primary);
   border: none;
 }
 
 .booking-details__actions .btn-primary:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 209, 255, 0.3);
+  box-shadow: 0 4px 12px rgba(10, 37, 64, 0.12);
 }
 
 .booking-details__actions .btn-outline-primary {
-  border: 1.5px solid #0d6efd;
-  color: #0d6efd;
+  border: 1.5px solid var(--evr-primary);
+  color: var(--evr-primary);
   background: transparent;
 }
 
 .booking-details__actions .btn-outline-primary:hover {
-  background: #0d6efd;
-  color: white;
+  background: var(--evr-primary);
+  color: var(--evr-on-primary);
 }
 
 .booking-details__actions .btn-outline-secondary {
   border: 1.5px solid rgba(15, 40, 80, 0.3);
-  color: rgba(10, 37, 64, 0.8);
+  color: var(--evr-muted);
   background: transparent;
 }
 

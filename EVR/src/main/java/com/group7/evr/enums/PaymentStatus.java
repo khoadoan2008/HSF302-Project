@@ -4,7 +4,9 @@ public enum PaymentStatus {
     PENDING("Pending"),
     SUCCESS("Success"),
     FAILED("Failed"),
-    REFUNDED("Refunded");
+    HELD("Held"),
+    REFUNDED("Refunded"),
+    FORFEITED("Forfeited");
 
     private final String value;
 

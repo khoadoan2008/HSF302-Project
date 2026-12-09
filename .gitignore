@@ -1,0 +1,31 @@
+# Dependencies & build outputs
+node_modules/
+EVR-FE/node_modules/
+EVR-FE/dist/
+EVR/target/
+*.jar
+*.war
+*.class
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+application-local.properties
+
+# Uploaded media & temp files
+uploads/
+EVR/uploads/
+*.zip
+*.log
+
+# Draw.io lock/backup files
+*.bkp
+.$*
+
+# IDE & OS
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db

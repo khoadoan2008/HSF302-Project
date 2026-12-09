@@ -1,5 +1,6 @@
 package com.group7.evr.service.impl;
 
+import com.group7.evr.config.JwtTokenService;
 import com.group7.evr.dto.UserRegistrationRequest;
 import com.group7.evr.entity.AuditLog;
 import com.group7.evr.entity.User;
@@ -41,6 +42,7 @@ public class UserServiceImpl implements UserService {
     private final AuditLogRepository auditLogRepository;
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
+    private final JwtTokenService jwtTokenService;
 
     private final Path uploadDir = Paths.get("uploads");
 
@@ -170,8 +172,8 @@ public class UserServiceImpl implements UserService {
             throw new RuntimeException("Account is not active");
         }
         
-        // Generate JWT token (mock implementation)
-        String token = "jwt_token_" + user.getUserId() + "_" + System.currentTimeMillis();
+        // Generate signed HMAC-SHA256 JWT token
+        String token = jwtTokenService.generateToken(user);
         
         Map<String, Object> response = new HashMap<>();
         response.put("token", token);
@@ -252,6 +254,7 @@ public class UserServiceImpl implements UserService {
         sanitized.setCreatedAt(user.getCreatedAt());
         sanitized.setEmailVerified(user.getEmailVerified());
         sanitized.setVerifiedAt(user.getVerifiedAt());
+        sanitized.setStation(user.getStation());
         // Don't include password hash, personal documents, etc.
         return sanitized;
     }
@@ -259,25 +262,33 @@ public class UserServiceImpl implements UserService {
     @Override
     public Map<String, Object> getAllUsers(int page, int size, String role, String status) {
         List<User> allUsers = userRepository.findAll();
-        
-        // Apply filters
+
+        // Apply filters (support both enum names like CUSTOMER/ACTIVE and display values like Customer/Active)
         List<User> filteredUsers = allUsers.stream()
-                .filter(user -> role == null || user.getRole().toString().equals(role))
-                .filter(user -> status == null || user.getStatus().toString().equals(status))
+                .filter(user -> role == null || role.isBlank()
+                        || (user.getRole() != null && (user.getRole().name().equalsIgnoreCase(role.trim())
+                        || user.getRole().getValue().equalsIgnoreCase(role.trim()))))
+                .filter(user -> status == null || status.isBlank()
+                        || (user.getStatus() != null && (user.getStatus().name().equalsIgnoreCase(status.trim())
+                        || user.getStatus().getValue().equalsIgnoreCase(status.trim()))))
                 .toList();
-        
-        // Apply pagination
-        int start = page * size;
-        int end = Math.min(start + size, filteredUsers.size());
-        List<User> paginatedUsers = filteredUsers.subList(start, end);
-        
+
+        // Safe pagination bounds
+        int safeSize = Math.max(1, size);
+        int safePage = Math.max(0, page);
+        int start = safePage * safeSize;
+        int end = Math.min(start + safeSize, filteredUsers.size());
+        List<User> paginatedUsers = start >= filteredUsers.size()
+                ? java.util.Collections.emptyList()
+                : filteredUsers.subList(start, end);
+
         Map<String, Object> response = new HashMap<>();
         response.put("users", paginatedUsers);
         response.put("totalCount", filteredUsers.size());
-        response.put("page", page);
-        response.put("size", size);
-        response.put("totalPages", (int) Math.ceil((double) filteredUsers.size() / size));
-        
+        response.put("page", safePage);
+        response.put("size", safeSize);
+        response.put("totalPages", (int) Math.ceil((double) filteredUsers.size() / safeSize));
+
         return response;
     }
 
@@ -300,11 +311,11 @@ public class UserServiceImpl implements UserService {
         
         // Validate status
         if (!isValidStatus(status)) {
-            throw new RuntimeException("Invalid status. Must be: Active, Suspended, Banned");
+            throw new IllegalArgumentException("Invalid status. Must be: PENDING_VERIFICATION, ACTIVE, SUSPENDED, DELETED");
         }
-        
-        String oldStatus = user.getStatus().toString();
-        user.setStatus(UserStatus.valueOf(status.toUpperCase()));
+
+        String oldStatus = user.getStatus() != null ? user.getStatus().toString() : "UNKNOWN";
+        user.setStatus(UserStatus.fromString(status));
         User updatedUser = userRepository.save(user);
         
         logAudit(updatedUser, "Updated user status from " + oldStatus + " to " + status + 

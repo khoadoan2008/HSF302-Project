@@ -101,7 +101,7 @@ const RespondToComplaintPage = () => {
         <section className="respond-complaint-page__header">
           <button
             type="button"
-            className="btn btn-outline-light btn-sm"
+            className="btn btn-outline-secondary btn-sm"
             onClick={() => navigate('/admin/complaints')}
           >
             ← Quay lại
@@ -219,7 +219,7 @@ const RespondToComplaintPage = () => {
               <div className="form-actions">
                 <button
                   type="button"
-                  className="btn btn-outline-light"
+                  className="btn btn-outline-secondary"
                   onClick={() => navigate('/admin/complaints')}
                   disabled={submitting}
                 >

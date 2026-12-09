@@ -2,7 +2,8 @@ package com.group7.evr.service.impl;
 
 import com.group7.evr.entity.Station;
 import com.group7.evr.entity.Vehicle;
-import com.group7.evr.enums.VehicleStatus;
+import com.group7.evr.enums.ChargingPortStatus;
+import com.group7.evr.repository.ChargingPortRepository;
 import com.group7.evr.repository.StationRepository;
 import com.group7.evr.repository.VehicleRepository;
 import com.group7.evr.service.StationService;
@@ -22,6 +23,7 @@ import java.util.Map;
 public class StationServiceImpl implements StationService {
     private final StationRepository stationRepository;
     private final VehicleRepository vehicleRepository;
+    private final ChargingPortRepository chargingPortRepository;
     private final UserService userService;
 
     @Override
@@ -112,25 +114,30 @@ public class StationServiceImpl implements StationService {
     public void recalculateStationSlots(Integer stationId) {
         Station station = stationRepository.findById(stationId)
                 .orElseThrow(() -> new RuntimeException("Station not found"));
-        
+
+        long totalPorts = chargingPortRepository.countByStationStationId(stationId);
+        if (totalPorts > 0) {
+            long availablePorts = chargingPortRepository.countByStationStationIdAndStatus(
+                    stationId, ChargingPortStatus.AVAILABLE);
+            station.setTotalSlots((int) totalPorts);
+            station.setAvailableSlots((int) availablePorts);
+            stationRepository.save(station);
+            log.info("Synced charging port slots for station {}: totalPorts={}, availablePorts={}",
+                    stationId, totalPorts, availablePorts);
+            return;
+        }
+
         List<Vehicle> allVehicles = vehicleRepository.findByStationStationId(stationId);
         int currentVehicleCount = allVehicles.size();
-        
-        // totalSlots = số xe hiện tại tại trạm (hoặc capacity nếu có set trước)
-        // Nếu chưa có totalSlots hoặc totalSlots < số xe hiện tại, set bằng số xe hiện tại
         Integer totalSlots = station.getTotalSlots();
         if (totalSlots == null || totalSlots < currentVehicleCount) {
             totalSlots = currentVehicleCount;
             station.setTotalSlots(totalSlots);
         }
-        
-        // availableSlots = số slot còn trống để nhận xe mới
-        // = totalSlots - số xe hiện tại đang ở trạm
         int availableSlots = Math.max(0, totalSlots - currentVehicleCount);
         station.setAvailableSlots(availableSlots);
-        
         stationRepository.save(station);
-        log.info("Recalculated slots for station {}: total={}, currentVehicles={}, available={}", 
+        log.info("Recalculated fallback vehicle slots for station {}: total={}, currentVehicles={}, available={}",
                 stationId, totalSlots, currentVehicleCount, availableSlots);
     }
 

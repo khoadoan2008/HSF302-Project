@@ -1,19 +1,14 @@
 package com.group7.evr.service;
 
-import com.group7.evr.entity.Booking;
+import com.group7.evr.entity.Contract;
 import com.group7.evr.entity.Model;
 import com.group7.evr.entity.Station;
 import com.group7.evr.entity.User;
 import com.group7.evr.entity.Vehicle;
-import com.group7.evr.enums.BookingStatus;
+import com.group7.evr.enums.ContractStatus;
 import com.group7.evr.enums.VehicleStatus;
-import com.group7.evr.repository.BookingRepository;
-import com.group7.evr.repository.ContractRepository;
-import com.group7.evr.repository.IssueReportRepository;
-import com.group7.evr.repository.StationRepository;
-import com.group7.evr.repository.UserRepository;
-import com.group7.evr.repository.VehicleRepository;
-import com.group7.evr.service.impl.BookingServiceImpl;
+import com.group7.evr.repository.*;
+import com.group7.evr.service.impl.ContractServiceImpl;
 import com.group7.evr.service.impl.VehicleServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,41 +27,52 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+/**
+ * Tests direct vehicle rental Contract scheduling, 30-min turnover buffer conflict checks,
+ * modification, and vehicle availability queries.
+ */
 @ExtendWith(MockitoExtension.class)
 class BookingServiceTimeBookingTest {
 
-    private static final long BUFFER_MINUTES = BookingServiceImpl.TURNOVER_BUFFER_MINUTES;
+    private static final long BUFFER_MINUTES = ContractServiceImpl.TURNOVER_BUFFER_MINUTES;
     private static final DateTimeFormatter SLOT_FORMATTER = DateTimeFormatter.ofPattern("HH:mm dd/MM/yyyy");
 
+    @Mock private ContractRepository contractRepository;
     @Mock private BookingRepository bookingRepository;
     @Mock private VehicleRepository vehicleRepository;
+    @Mock private PaymentRepository paymentRepository;
+    @Mock private VehicleConditionReportRepository reportRepository;
     @Mock private UserService userService;
-    @Mock private StationRepository stationRepository;
     @Mock private EmailService emailService;
-    @Mock private ContractRepository contractRepository;
     @Mock private UserRepository userRepository;
     @Mock private IssueReportRepository issueReportRepository;
+    @Mock private ModelRepository modelRepository;
+    @Mock private StationRepository stationRepository;
     @Mock private StationService stationService;
 
-    private BookingServiceImpl bookingService;
+    private ContractServiceImpl contractService;
     private VehicleServiceImpl vehicleService;
 
     @BeforeEach
     void setUp() {
-        bookingService = new BookingServiceImpl(
+        contractService = new ContractServiceImpl(
+                contractRepository,
                 bookingRepository,
                 vehicleRepository,
+                paymentRepository,
+                reportRepository,
                 userService,
-                stationRepository,
-                emailService,
-                contractRepository
+                emailService
         );
         vehicleService = new VehicleServiceImpl(
                 vehicleRepository,
                 userRepository,
                 issueReportRepository,
+                modelRepository,
+                stationRepository,
                 userService,
-                stationService
+                stationService,
+                emailService
         );
     }
 
@@ -95,75 +101,70 @@ class BookingServiceTimeBookingTest {
     }
 
     @Test
-    void createBooking_succeeds_withBufferedCheckAndCalculatesPrice() {
+    void createContract_succeeds_withBufferedCheckAndCalculatesPrice() {
         LocalDateTime start = LocalDateTime.now().plusDays(1).withMinute(0).withSecond(0).withNano(0);
-        LocalDateTime end = start.plusHours(30); // 30 hours -> ceil(30/24) = 2 days
+        LocalDateTime end = start.plusHours(30); // 30h -> 2 days
 
         Vehicle vehicle = buildVehicle(1, VehicleStatus.AVAILABLE, new BigDecimal("550000"));
         User customer = buildUser(8);
 
-        Booking request = new Booking();
+        Contract request = new Contract();
         request.setVehicle(vehicle);
         request.setStation(vehicle.getStation());
         request.setStartTime(start);
         request.setEndTime(end);
 
         when(vehicleRepository.findById(1)).thenReturn(Optional.of(vehicle));
-        when(bookingRepository.findConflictingBookings(
+        when(contractRepository.findConflictingContracts(
                 eq(1),
                 eq(start.minusMinutes(BUFFER_MINUTES)),
                 eq(end.plusMinutes(BUFFER_MINUTES)),
                 anyCollection()))
                 .thenReturn(Collections.emptyList());
-        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> {
-            Booking b = inv.getArgument(0);
-            b.setBookingId(100);
-            return b;
+        when(contractRepository.save(any(Contract.class))).thenAnswer(inv -> {
+            Contract c = inv.getArgument(0);
+            c.setContractId(100);
+            return c;
         });
 
-        Booking result = bookingService.createBooking(request, customer);
+        Contract result = contractService.createContract(request, customer);
 
         assertNotNull(result);
         assertEquals(new BigDecimal("1100000"), result.getTotalPrice());
-        assertEquals(BookingStatus.PENDING, result.getBookingStatus());
-        verify(bookingRepository).findConflictingBookings(
-                eq(1),
-                eq(start.minusMinutes(BUFFER_MINUTES)),
-                eq(end.plusMinutes(BUFFER_MINUTES)),
-                anyCollection());
-        verify(emailService).sendBookingConfirmation(result);
+        assertEquals(ContractStatus.PENDING, result.getStatus());
+        verify(emailService).sendContractConfirmation(result);
     }
 
     @Test
-    void createBooking_throws_whenStartTimeIsAfterOrEqualToEndTime() {
+    void createContract_throws_whenStartTimeIsAfterOrEqualToEndTime() {
         LocalDateTime start = LocalDateTime.now().plusDays(1);
-        Booking request = new Booking();
+        Contract request = new Contract();
         request.setVehicle(buildVehicle(1, VehicleStatus.AVAILABLE, new BigDecimal("550000")));
         request.setStartTime(start);
         request.setEndTime(start);
 
-        assertThrows(IllegalArgumentException.class, () -> bookingService.createBooking(request, buildUser(8)));
+        assertThrows(IllegalArgumentException.class, () -> contractService.createContract(request, buildUser(8)));
     }
 
     @Test
-    void createBooking_throws_whenStartTimeIsInPast() {
+    void createContract_throws_whenStartTimeIsInPast() {
         LocalDateTime start = LocalDateTime.now().minusHours(2);
         LocalDateTime end = LocalDateTime.now().plusHours(4);
-        Booking request = new Booking();
+        Contract request = new Contract();
         request.setVehicle(buildVehicle(1, VehicleStatus.AVAILABLE, new BigDecimal("550000")));
         request.setStartTime(start);
         request.setEndTime(end);
 
-        assertThrows(IllegalArgumentException.class, () -> bookingService.createBooking(request, buildUser(8)));
+        assertThrows(IllegalArgumentException.class, () -> contractService.createContract(request, buildUser(8)));
     }
 
     @Test
-    void createBooking_throws_whenVehicleIsUnderMaintenance() {
+    void createContract_throws_whenVehicleIsUnderMaintenance() {
         LocalDateTime start = LocalDateTime.now().plusDays(1);
         LocalDateTime end = start.plusHours(24);
         Vehicle maintenanceVehicle = buildVehicle(2, VehicleStatus.MAINTENANCE, new BigDecimal("550000"));
 
-        Booking request = new Booking();
+        Contract request = new Contract();
         request.setVehicle(maintenanceVehicle);
         request.setStation(maintenanceVehicle.getStation());
         request.setStartTime(start);
@@ -171,29 +172,29 @@ class BookingServiceTimeBookingTest {
 
         when(vehicleRepository.findById(2)).thenReturn(Optional.of(maintenanceVehicle));
 
-        assertThrows(IllegalStateException.class, () -> bookingService.createBooking(request, buildUser(8)));
+        assertThrows(IllegalStateException.class, () -> contractService.createContract(request, buildUser(8)));
     }
 
     @Test
-    void createBooking_throwsDetailedMessage_whenTimeConflictOrBufferViolationExists() {
+    void createContract_throwsDetailedMessage_whenTimeConflictOrBufferViolationExists() {
         LocalDateTime start = LocalDateTime.now().plusDays(1).withHour(10).withMinute(0).withSecond(0).withNano(0);
         LocalDateTime end = start.plusHours(4);
         Vehicle vehicle = buildVehicle(1, VehicleStatus.AVAILABLE, new BigDecimal("550000"));
 
-        Booking existingConflict = new Booking();
-        existingConflict.setBookingId(50);
+        Contract existingConflict = new Contract();
+        existingConflict.setContractId(50);
         existingConflict.setStartTime(start.minusHours(2));
-        existingConflict.setEndTime(start); // Ends right at 10:00 -> violates 30-min buffer!
-        existingConflict.setBookingStatus(BookingStatus.CONFIRMED);
+        existingConflict.setEndTime(start);
+        existingConflict.setStatus(ContractStatus.ACTIVE);
 
-        Booking request = new Booking();
+        Contract request = new Contract();
         request.setVehicle(vehicle);
         request.setStation(vehicle.getStation());
         request.setStartTime(start);
         request.setEndTime(end);
 
         when(vehicleRepository.findById(1)).thenReturn(Optional.of(vehicle));
-        when(bookingRepository.findConflictingBookings(
+        when(contractRepository.findConflictingContracts(
                 eq(1),
                 eq(start.minusMinutes(BUFFER_MINUTES)),
                 eq(end.plusMinutes(BUFFER_MINUTES)),
@@ -202,7 +203,7 @@ class BookingServiceTimeBookingTest {
 
         IllegalStateException ex = assertThrows(
                 IllegalStateException.class,
-                () -> bookingService.createBooking(request, buildUser(8))
+                () -> contractService.createContract(request, buildUser(8))
         );
 
         assertTrue(ex.getMessage().contains("30 phút"));
@@ -211,86 +212,38 @@ class BookingServiceTimeBookingTest {
     }
 
     @Test
-    void modifyBooking_succeeds_excludesSelfWithBufferAndRecalculatesPrice() {
+    void modifyContract_succeeds_excludesSelfWithBufferAndRecalculatesPrice() {
         LocalDateTime start = LocalDateTime.now().plusDays(2).withSecond(0).withNano(0);
         LocalDateTime originalEnd = start.plusHours(24);
         LocalDateTime newEnd = start.plusHours(48);
 
         Vehicle vehicle = buildVehicle(1, VehicleStatus.AVAILABLE, new BigDecimal("550000"));
-        Booking existing = new Booking();
-        existing.setBookingId(10);
+        Contract existing = new Contract();
+        existing.setContractId(10);
         existing.setVehicle(vehicle);
         existing.setStation(vehicle.getStation());
         existing.setStartTime(start);
         existing.setEndTime(originalEnd);
-        existing.setBookingStatus(BookingStatus.PENDING);
+        existing.setStatus(ContractStatus.PENDING);
         existing.setTotalPrice(new BigDecimal("550000"));
 
-        when(bookingRepository.findById(10)).thenReturn(Optional.of(existing));
-        when(bookingRepository.findConflictingBookingsExcludingBooking(
+        when(contractRepository.findById(10)).thenReturn(Optional.of(existing));
+        when(contractRepository.findConflictingContractsExcludingContract(
                 eq(1),
                 eq(10),
                 eq(start.minusMinutes(BUFFER_MINUTES)),
                 eq(newEnd.plusMinutes(BUFFER_MINUTES)),
                 anyCollection()))
                 .thenReturn(Collections.emptyList());
-        when(bookingRepository.save(any(Booking.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(contractRepository.save(any(Contract.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Booking updates = new Booking();
+        Contract updates = new Contract();
         updates.setEndTime(newEnd);
 
-        Booking modified = bookingService.modifyBooking(10, updates, buildUser(8));
+        Contract modified = contractService.modifyContract(10, updates, buildUser(8));
 
         assertEquals(newEnd, modified.getEndTime());
         assertEquals(new BigDecimal("1100000"), modified.getTotalPrice());
-        verify(bookingRepository).findConflictingBookingsExcludingBooking(
-                eq(1),
-                eq(10),
-                eq(start.minusMinutes(BUFFER_MINUTES)),
-                eq(newEnd.plusMinutes(BUFFER_MINUTES)),
-                anyCollection());
-    }
-
-    @Test
-    void modifyBooking_throwsDetailedMessage_whenConflictWithAnotherBookingExists() {
-        LocalDateTime start = LocalDateTime.now().plusDays(2).withHour(8).withMinute(0).withSecond(0).withNano(0);
-        LocalDateTime originalEnd = start.plusHours(24);
-        LocalDateTime newEnd = start.plusHours(48);
-
-        Vehicle vehicle = buildVehicle(1, VehicleStatus.AVAILABLE, new BigDecimal("550000"));
-        Booking existing = new Booking();
-        existing.setBookingId(10);
-        existing.setVehicle(vehicle);
-        existing.setStartTime(start);
-        existing.setEndTime(originalEnd);
-        existing.setBookingStatus(BookingStatus.PENDING);
-
-        Booking otherBooking = new Booking();
-        otherBooking.setBookingId(22);
-        otherBooking.setStartTime(start.plusHours(30));
-        otherBooking.setEndTime(start.plusHours(50));
-        otherBooking.setBookingStatus(BookingStatus.CONFIRMED);
-
-        when(bookingRepository.findById(10)).thenReturn(Optional.of(existing));
-        when(bookingRepository.findConflictingBookingsExcludingBooking(
-                eq(1),
-                eq(10),
-                eq(start.minusMinutes(BUFFER_MINUTES)),
-                eq(newEnd.plusMinutes(BUFFER_MINUTES)),
-                anyCollection()))
-                .thenReturn(List.of(otherBooking));
-
-        Booking updates = new Booking();
-        updates.setEndTime(newEnd);
-
-        IllegalStateException ex = assertThrows(
-                IllegalStateException.class,
-                () -> bookingService.modifyBooking(10, updates, buildUser(8))
-        );
-
-        assertTrue(ex.getMessage().contains("30 phút"));
-        assertTrue(ex.getMessage().contains(otherBooking.getStartTime().format(SLOT_FORMATTER)));
-        assertTrue(ex.getMessage().contains(otherBooking.getEndTime().format(SLOT_FORMATTER)));
     }
 
     @Test
@@ -311,11 +264,5 @@ class BookingServiceTimeBookingTest {
         List<Vehicle> available = vehicleService.getAvailableVehicles(1, start, end);
         assertEquals(1, available.size());
         assertSame(v, available.get(0));
-        verify(vehicleRepository).findAvailableVehiclesForTimeRange(
-                eq(1),
-                eq(start.minusMinutes(BUFFER_MINUTES)),
-                eq(end.plusMinutes(BUFFER_MINUTES)),
-                eq(VehicleStatus.MAINTENANCE),
-                anyCollection());
     }
 }

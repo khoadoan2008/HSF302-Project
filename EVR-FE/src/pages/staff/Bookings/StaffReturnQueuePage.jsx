@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import StaffLayout from '@components/layout/StaffLayout/StaffLayout';
-import { bookingService } from '@services/booking.service';
+import { contractService } from '@services/contract.service';
 import { useAuth } from '@contexts/AuthContext';
 import LoadingSpinner from '@components/common/LoadingSpinner';
 import ErrorMessage from '@components/common/ErrorMessage';
@@ -29,11 +29,11 @@ const StaffReturnQueuePage = () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await bookingService.getStaffReturnQueue(user.userId);
+      const data = await contractService.getStaffReturnQueue(user.userId);
       const normalized = Array.isArray(data) ? sortByEndTime(data) : [];
       setQueue(normalized);
     } catch (err) {
-      setError(err.response?.data?.message || 'Không thể tải danh sách booking chờ trả xe.');
+      setError(err.response?.data?.message || 'Không thể tải danh sách hợp đồng chờ trả xe.');
     } finally {
       setLoading(false);
     }
@@ -57,8 +57,8 @@ const StaffReturnQueuePage = () => {
     };
   }, [queue]);
 
-  const handleView = (bookingId) => {
-    navigate(`/staff/bookings/${bookingId}/return`);
+  const handleView = (contractId) => {
+    navigate(`/staff/contracts/${contractId}/return`);
   };
 
   return (
@@ -66,13 +66,13 @@ const StaffReturnQueuePage = () => {
       <div className="staff-queue">
         <section className="staff-queue__hero">
           <div>
-            <span className="staff-queue__eyebrow">Quản lý trả xe</span>
-            <h1>Danh sách booking chờ trả xe</h1>
-            <p>Kiểm tra tình trạng xe, cập nhật số km và hoàn tất thủ tục trả xe cho khách hàng.</p>
+            <span className="staff-queue__eyebrow">Trả xe (Hợp đồng)</span>
+            <h1>Danh sách hợp đồng chờ trả xe</h1>
+            <p>Kiểm tra tình trạng xe, cập nhật mức pin và tất toán hợp đồng cho khách hàng.</p>
           </div>
           <div className="staff-queue__hero-meta">
             <div>
-              <span>Booking cần xử lý</span>
+              <span>Hợp đồng đang thuê</span>
               <strong>{metrics.total}</strong>
             </div>
             <div>
@@ -111,27 +111,27 @@ const StaffReturnQueuePage = () => {
                 </tr>
               </thead>
               <tbody>
-                {queue.map((booking) => (
-                  <tr key={booking.bookingId}>
-                    <td>#{booking.bookingId}</td>
+                {queue.map((contract) => (
+                  <tr key={contract.contractId}>
+                    <td>#{contract.contractId}</td>
                     <td>
                       <div className="staff-queue__cell">
-                        <span>{booking.user?.name || 'Chưa cập nhật'}</span>
-                        <small>{booking.user?.phone || booking.user?.email || '—'}</small>
+                        <span>{contract.user?.name || 'Chưa cập nhật'}</span>
+                        <small>{contract.user?.phone || contract.user?.email || '—'}</small>
                       </div>
                     </td>
                     <td>
                       <div className="staff-queue__cell">
-                        <span>{booking.vehicle?.model?.modelName || booking.vehicle?.model?.name || 'EV'}</span>
-                        <small>{booking.vehicle?.plateNumber || '—'}</small>
+                        <span>{contract.vehicle?.model?.modelName || contract.vehicle?.model?.name || 'EV'}</span>
+                        <small>{contract.vehicle?.plateNumber || '—'}</small>
                       </div>
                     </td>
-                    <td>{booking.endTime ? new Date(booking.endTime).toLocaleString() : '—'}</td>
+                    <td>{contract.endTime ? new Date(contract.endTime).toLocaleString() : '—'}</td>
                     <td>
-                      <span className="staff-queue__badge staff-queue__badge--return">{booking.bookingStatus}</span>
+                      <span className="staff-queue__badge staff-queue__badge--return">{contract.status}</span>
                     </td>
                     <td>
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => handleView(booking.bookingId)}>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => handleView(contract.contractId)}>
                         Trả xe
                       </button>
                     </td>

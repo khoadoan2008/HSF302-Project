@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import StaffLayout from '@components/layout/StaffLayout/StaffLayout';
-import { bookingService } from '@services/booking.service';
+import { contractService } from '@services/contract.service';
 import { staffService } from '@services/staff.service';
 import { useAuth } from '@contexts/AuthContext';
 import LoadingSpinner from '@components/common/LoadingSpinner';
@@ -29,7 +29,7 @@ const StaffReturnPage = () => {
   useEffect(() => {
     const fetchBooking = async () => {
       try {
-        const data = await bookingService.getBooking(id);
+        const data = await contractService.getContract(id);
         setBooking(data);
         // Set current battery level as default
         if (data?.vehicle?.batteryLevel) {
@@ -83,7 +83,7 @@ const StaffReturnPage = () => {
         batteryLevel: batteryLevel,
       };
       
-      await bookingService.returnVehicle(id, user.userId, returnData);
+      await contractService.returnVehicle(id, user.userId, returnData);
       
       // If battery is low, create maintenance automatically
       if (batteryLevel < BATTERY_THRESHOLD && booking?.vehicle?.vehicleId) {
@@ -104,7 +104,7 @@ const StaffReturnPage = () => {
       }
       
       setTimeout(() => {
-        navigate('/staff/bookings/return');
+        navigate('/staff/contracts/return');
       }, 2000);
     } catch (err) {
       setError(err.response?.data?.message || 'Không thể hoàn tất trả xe.');
@@ -113,19 +113,13 @@ const StaffReturnPage = () => {
     }
   };
 
-  const handleCreateMaintenance = () => {
-    if (booking?.vehicle?.vehicleId) {
-      navigate(`/staff/maintenance/create?vehicleId=${booking.vehicle.vehicleId}&batteryLevel=${formData.batteryLevel}`);
-    }
-  };
-
   return (
     <StaffLayout>
       <div className="staff-return">
         <section className="staff-return__hero">
           <div>
-            <span className="staff-return__eyebrow">Trả xe</span>
-            <h1>Booking #{id}</h1>
+            <span className="staff-return__eyebrow">Trả xe (Hợp đồng)</span>
+            <h1>Hợp đồng #{id}</h1>
             <p>Kiểm tra tình trạng xe, cập nhật mức pin và xác nhận hoàn tất trả xe.</p>
           </div>
         </section>
@@ -280,7 +274,7 @@ const StaffReturnPage = () => {
             >
               {processing ? <LoadingSpinner size="sm" /> : 'Xác nhận trả xe'}
             </button>
-            <button type="button" className="btn btn-outline-light" onClick={() => navigate(-1)}>
+            <button type="button" className="btn btn-outline-secondary" onClick={() => navigate(-1)}>
               Quay lại
             </button>
           </div>

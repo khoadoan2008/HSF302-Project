@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { AuthProvider } from '@contexts/AuthContext';
+import { AuthProvider } from '@contexts/AuthProvider';
 import ProtectedRoute from './ProtectedRoute';
 import { USER_ROLES } from '@utils/constants';
 
@@ -10,6 +10,7 @@ import RegistrationSuccessPage from '@pages/public/Register/RegistrationSuccessP
 import LandingPage from '@pages/public/Landing/LandingPage';
 import StationsListPage from '@pages/public/Stations/StationsListPage';
 import NearbyStationsPage from '@pages/public/Stations/NearbyStationsPage';
+import StationChargingPortsPage from '@pages/public/Stations/StationChargingPortsPage';
 import AvailableVehiclesPage from '@pages/public/Vehicles/AvailableVehiclesPage';
 import VehicleDetailsPage from '@pages/public/Vehicles/VehicleDetailsPage';
 import VehicleSearchPage from '@pages/public/Vehicles/VehicleSearchPage';
@@ -25,6 +26,9 @@ import BookingDetailsPage from '@pages/customer/Bookings/BookingDetailsPage';
 import BookingHistoryPage from '@pages/customer/Bookings/BookingHistoryPage';
 import ModifyBookingPage from '@pages/customer/Bookings/ModifyBookingPage';
 import SettlementPage from '@pages/customer/Bookings/SettlementPage';
+import CreateChargingBookingPage from '@pages/customer/Charging/CreateChargingBookingPage';
+import ChargingBookingHistoryPage from '@pages/customer/Charging/ChargingBookingHistoryPage';
+import ChargingBookingDetailsPage from '@pages/customer/Charging/ChargingBookingDetailsPage';
 import UserAnalyticsPage from '@pages/customer/Analytics/UserAnalyticsPage';
 import AdvancedAnalyticsPage from '@pages/customer/Analytics/AdvancedAnalyticsPage';
 import FeedbackComplaintPage from '@pages/customer/Feedback/FeedbackComplaintPage';
@@ -42,6 +46,7 @@ import EditMaintenancePage from '@pages/staff/Maintenance/EditMaintenancePage';
 import CreateHandoverPage from '@pages/staff/Handover/CreateHandoverPage';
 import ContractsManagementPage from '@pages/staff/Contracts/ContractsManagementPage';
 import ContractDetailsPage from '@pages/staff/Contracts/ContractDetailsPage';
+import StaffChargingQueuePage from '@pages/staff/Charging/StaffChargingQueuePage';
 
 // Admin Pages
 import AdminDashboardPage from '@pages/admin/Dashboard/AdminDashboardPage';
@@ -65,6 +70,8 @@ import EditStaffPage from '@pages/admin/Staff/EditStaffPage';
 import StaffPerformancePage from '@pages/admin/Staff/StaffPerformancePage';
 import CreateStaffSchedulePage from '@pages/admin/Staff/CreateStaffSchedulePage';
 import RevenueReportPage from '@pages/admin/Reports/RevenueReportPage';
+import ChargingReportPage from '@pages/admin/Reports/ChargingReportPage';
+import ChargingPortsManagementPage from '@pages/admin/Charging/ChargingPortsManagementPage';
 import UtilizationReportPage from '@pages/admin/Reports/UtilizationReportPage';
 import PeakHoursAnalysisPage from '@pages/admin/Reports/PeakHoursAnalysisPage';
 import DemandForecastPage from '@pages/admin/Reports/DemandForecastPage';
@@ -81,6 +88,7 @@ const AppRoutes = () => {
           <Route path="/register/success" element={<RegistrationSuccessPage />} />
           <Route path="/stations" element={<StationsListPage />} />
           <Route path="/stations/nearby" element={<NearbyStationsPage />} />
+          <Route path="/stations/:id/charging-ports" element={<StationChargingPortsPage />} />
           <Route path="/vehicles/available" element={<AvailableVehiclesPage />} />
           <Route path="/vehicles/:id" element={<VehicleDetailsPage />} />
           <Route path="/vehicles/:id/report-issue" element={<ReportIssuePage />} />
@@ -119,8 +127,9 @@ const AppRoutes = () => {
               </ProtectedRoute>
             }
           />
+          {/* Direct Vehicle Rental Contracts (no vehicle booking) */}
           <Route
-            path="/bookings/create"
+            path="/contracts/create"
             element={
               <ProtectedRoute requiredRole={USER_ROLES.CUSTOMER}>
                 <CreateBookingPage />
@@ -128,23 +137,7 @@ const AppRoutes = () => {
             }
           />
           <Route
-            path="/bookings/:id"
-            element={
-              <ProtectedRoute requiredRole={USER_ROLES.CUSTOMER}>
-                <BookingDetailsPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/bookings/:id/modify"
-            element={
-              <ProtectedRoute requiredRole={USER_ROLES.CUSTOMER}>
-                <ModifyBookingPage />
-              </ProtectedRoute>
-            }
-          />
-          <Route
-            path="/bookings/history"
+            path="/contracts/history"
             element={
               <ProtectedRoute requiredRole={USER_ROLES.CUSTOMER}>
                 <BookingHistoryPage />
@@ -152,10 +145,52 @@ const AppRoutes = () => {
             }
           />
           <Route
-            path="/bookings/:id/settlement"
+            path="/contracts/:id"
+            element={
+              <ProtectedRoute requiredRole={USER_ROLES.CUSTOMER}>
+                <BookingDetailsPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/contracts/:id/modify"
+            element={
+              <ProtectedRoute requiredRole={USER_ROLES.CUSTOMER}>
+                <ModifyBookingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/contracts/:id/settlement"
             element={
               <ProtectedRoute requiredRole={USER_ROLES.CUSTOMER}>
                 <SettlementPage />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Charging Station Bookings */}
+          <Route
+            path="/bookings/create"
+            element={
+              <ProtectedRoute requiredRole={USER_ROLES.CUSTOMER}>
+                <CreateChargingBookingPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/bookings/history"
+            element={
+              <ProtectedRoute requiredRole={USER_ROLES.CUSTOMER}>
+                <ChargingBookingHistoryPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/bookings/:id"
+            element={
+              <ProtectedRoute requiredRole={USER_ROLES.CUSTOMER}>
+                <ChargingBookingDetailsPage />
               </ProtectedRoute>
             }
           />
@@ -194,7 +229,7 @@ const AppRoutes = () => {
             }
           />
           <Route
-            path="/staff/bookings/:id/checkin"
+            path="/staff/contracts/:id/checkin"
             element={
               <ProtectedRoute requiredRole={USER_ROLES.STAFF}>
                 <StaffCheckInPage />
@@ -202,7 +237,7 @@ const AppRoutes = () => {
             }
           />
           <Route
-            path="/staff/bookings/check-in"
+            path="/staff/contracts/check-in"
             element={
               <ProtectedRoute requiredRole={USER_ROLES.STAFF}>
                 <StaffCheckInQueuePage />
@@ -210,7 +245,7 @@ const AppRoutes = () => {
             }
           />
           <Route
-            path="/staff/bookings/:id/return"
+            path="/staff/contracts/:id/return"
             element={
               <ProtectedRoute requiredRole={USER_ROLES.STAFF}>
                 <StaffReturnPage />
@@ -218,7 +253,7 @@ const AppRoutes = () => {
             }
           />
           <Route
-            path="/staff/bookings/return"
+            path="/staff/contracts/return"
             element={
               <ProtectedRoute requiredRole={USER_ROLES.STAFF}>
                 <StaffReturnQueuePage />
@@ -226,10 +261,18 @@ const AppRoutes = () => {
             }
           />
           <Route
-            path="/staff/bookings/:id/return-inspection"
+            path="/staff/contracts/:id/return-inspection"
             element={
               <ProtectedRoute requiredRole={USER_ROLES.STAFF}>
                 <ReturnInspectionPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/staff/bookings"
+            element={
+              <ProtectedRoute requiredRole={USER_ROLES.STAFF}>
+                <StaffChargingQueuePage />
               </ProtectedRoute>
             }
           />
@@ -444,10 +487,26 @@ const AppRoutes = () => {
             }
           />
           <Route
+            path="/admin/charging-ports"
+            element={
+              <ProtectedRoute requiredRole={USER_ROLES.ADMIN}>
+                <ChargingPortsManagementPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/admin/reports/revenue"
             element={
               <ProtectedRoute requiredRole={USER_ROLES.ADMIN}>
                 <RevenueReportPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/reports/charging"
+            element={
+              <ProtectedRoute requiredRole={USER_ROLES.ADMIN}>
+                <ChargingReportPage />
               </ProtectedRoute>
             }
           />

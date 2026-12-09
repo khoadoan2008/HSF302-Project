@@ -1,38 +1,31 @@
 package com.group7.evr.service;
 
 import com.group7.evr.entity.Booking;
-import com.group7.evr.entity.Complaint;
+import com.group7.evr.entity.Contract;
+import com.group7.evr.entity.Feedback;
+import com.group7.evr.entity.IssueReport;
+import com.group7.evr.entity.Station;
 import com.group7.evr.entity.User;
 
 public interface EmailService {
-
-    /**
-     * Send registration confirmation email to the given user.
-     *
-     * @param user the user who has just registered
-     */
     void sendRegistrationConfirmation(User user, String verificationLink);
 
     /**
-     * Send booking confirmation email after a booking is created.
-     *
-     * @param booking the booking to include in the email
+     * Vehicle rental contract confirmation email.
+     */
+    void sendContractConfirmation(Contract contract);
+
+    /**
+     * Vehicle rental contract denial notification email.
+     */
+    void sendContractDenial(Contract contract, String reason);
+
+    /**
+     * Charging station booking confirmation email.
      */
     void sendBookingConfirmation(Booking booking);
 
-    /**
-     * Send booking denial notification email to the customer.
-     *
-     * @param booking the denied booking
-     * @param reason the reason for denial (optional)
-     */
-    void sendBookingDenial(Booking booking, String reason);
+    void sendComplaintResponse(Feedback complaint);
 
-    /**
-     * Send complaint response email to the customer.
-     *
-     * @param complaint the complaint with admin response
-     */
-    void sendComplaintResponse(Complaint complaint);
+    void sendVehicleIssueNotification(User staff, Station station, IssueReport issueReport);
 }
-

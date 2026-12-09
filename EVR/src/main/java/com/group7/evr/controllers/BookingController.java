@@ -4,120 +4,59 @@ import com.group7.evr.entity.Booking;
 import com.group7.evr.entity.User;
 import com.group7.evr.service.BookingService;
 import com.group7.evr.service.UserService;
-import com.group7.evr.repository.ContractRepository;
-import com.group7.evr.repository.VehicleConditionReportRepository;
+import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
-import java.util.HashMap;
-import java.util.ArrayList;
 
+/**
+ * REST Controller for Charging Station Bookings.
+ * Vehicle rentals use ContractController (/api/contracts); Booking is exclusively for charging stations/ports.
+ */
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class BookingController {
     private final BookingService bookingService;
     private final UserService userService;
-    private final ContractRepository contractRepository;
-    private final VehicleConditionReportRepository reportRepository;
 
-    // 2c. Book vehicle
     @PostMapping("/bookings")
-    public ResponseEntity<Booking> createBooking(
-            @RequestBody Booking booking,
-            @RequestParam Integer userId) {
-
-        User user = userService.getUserById(userId);
-        return ResponseEntity.ok(bookingService.createBooking(booking, user));
+    public ResponseEntity<Booking> createChargingBooking(
+            @RequestParam Integer userId,
+            @RequestBody CreateChargingBookingRequest request) {
+        LocalDateTime start = parseFlexibleDateTime(request.getStartTime());
+        LocalDateTime end = parseFlexibleDateTime(request.getEndTime());
+        Booking created = bookingService.createChargingBooking(
+                userId,
+                request.getStationId(),
+                request.getPortId(),
+                request.getVehicleId(),
+                request.getVehiclePlate(),
+                start,
+                end,
+                request.getNotes()
+        );
+        return ResponseEntity.ok(created);
     }
 
-    // Get booking details
     @GetMapping("/bookings/{id}")
-    public ResponseEntity<Booking> getBookingById(@PathVariable Integer id) {
-        return ResponseEntity.ok(bookingService.getBookingById(id));
+    public ResponseEntity<Map<String, Object>> getBookingById(@PathVariable Integer id) {
+        return ResponseEntity.ok(bookingService.getBookingWithPayments(id));
     }
 
-    // Get active booked time slots for a vehicle
-    @GetMapping("/bookings/vehicle/{vehicleId}/booked-slots")
-    public ResponseEntity<List<Map<String, Object>>> getVehicleBookedSlots(@PathVariable Integer vehicleId) {
-        return ResponseEntity.ok(bookingService.getVehicleBookedSlots(vehicleId));
-    }
-
-    // 3a. Check-in
-    @PutMapping("/bookings/{id}/checkin")
-    public ResponseEntity<Booking> checkIn(
-            @PathVariable Integer id,
-            @RequestParam Integer userId,
-            @RequestBody User staff) {
-
-        User user = userService.getUserById(userId);
-        return ResponseEntity.ok(bookingService.checkIn(id, user, staff));
-    }
-
-    // 4a. Return vehicle
-    @PutMapping("/bookings/{id}/return")
-    public ResponseEntity<Booking> returnVehicle(
-            @PathVariable Integer id,
-            @RequestParam Integer userId,
-            @RequestBody Map<String, Object> returnData) {
-
-        User user = userService.getUserById(userId);
-        User staff = user; // Staff is the same as user for now
-        Double batteryLevel = returnData.containsKey("batteryLevel") && returnData.get("batteryLevel") != null 
-            ? ((Number) returnData.get("batteryLevel")).doubleValue() : null;
-        return ResponseEntity.ok(bookingService.returnVehicle(id, user, staff, batteryLevel));
-    }
-
-    @GetMapping("/staff/bookings/checkin-queue")
-    public ResponseEntity<List<Booking>> getCheckInQueue(@RequestParam Integer staffId) {
-        return ResponseEntity.ok(bookingService.getCheckInQueue(staffId));
-    }
-
-    @GetMapping("/staff/bookings/return-queue")
-    public ResponseEntity<List<Booking>> getReturnQueue(@RequestParam Integer staffId) {
-        return ResponseEntity.ok(bookingService.getReturnQueue(staffId));
-    }
-
-    @GetMapping("/staff/bookings/contracts")
-    public ResponseEntity<Map<String, Object>> getStaffContracts(@RequestParam Integer staffId) {
-        return ResponseEntity.ok(bookingService.getStaffContractsWithDetails(staffId));
-    }
-
-    @GetMapping("/staff/bookings/{bookingId}/contract")
-    public ResponseEntity<Map<String, Object>> getContractByBookingId(@PathVariable Integer bookingId) {
-        Booking booking = bookingService.getBookingById(bookingId);
-        Map<String, Object> response = new HashMap<>();
-        response.put("booking", booking);
-        
-        // Find contract for this booking
-        contractRepository.findByBookingBookingId(bookingId)
-            .ifPresent(contract -> {
-                Map<String, Object> contractData = new HashMap<>();
-                contractData.put("contractId", contract.getContractId());
-                contractData.put("renterSignature", contract.getRenterSignature());
-                contractData.put("staffSignature", contract.getStaffSignature());
-                contractData.put("signedAt", contract.getSignedAt());
-                contractData.put("status", contract.getStatus() != null ? contract.getStatus().toString() : null);
-                response.put("contract", contractData);
-                response.put("handoverReports",
-                        reportRepository.findByContractContractIdOrderByReportTimeAsc(contract.getContractId()));
-            });
-        
-        return ResponseEntity.ok(response);
-    }
-
-    // 5a. History
     @GetMapping("/bookings/user")
-    public ResponseEntity<List<Booking>> getHistory(@RequestParam Integer userId) {
-        return ResponseEntity.ok(bookingService.getUserHistory(userId));
+    public ResponseEntity<List<Booking>> getUserBookings(@RequestParam Integer userId) {
+        return ResponseEntity.ok(bookingService.getUserBookings(userId));
     }
 
-    // Enhanced user booking history with pagination and filtering
     @GetMapping("/bookings/user/{userId}")
-    public ResponseEntity<Map<String, Object>> getUserBookings(
+    public ResponseEntity<Map<String, Object>> getUserBookingsAdvanced(
             @PathVariable Integer userId,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String fromDate,
@@ -127,29 +66,6 @@ public class BookingController {
         return ResponseEntity.ok(bookingService.getUserBookingsWithFilters(userId, status, fromDate, toDate, page, size));
     }
 
-    // 5b. Analytics
-    @GetMapping("/analytics/user")
-    public ResponseEntity<Map<String, Object>> getAnalytics(@RequestParam Integer userId) {
-        return ResponseEntity.ok(bookingService.getUserAnalytics(userId));
-    }
-
-    // Advanced analytics
-    @GetMapping("/analytics/user/advanced")
-    public ResponseEntity<Map<String, Object>> getAdvancedAnalytics(@RequestParam Integer userId) {
-        return ResponseEntity.ok(bookingService.getAdvancedUserAnalytics(userId));
-    }
-
-    // New: modify booking
-    @PutMapping("/bookings/{id}")
-    public ResponseEntity<Booking> modifyBooking(
-            @PathVariable Integer id,
-            @RequestParam Integer userId,
-            @RequestBody Booking updates) {
-        User actor = userService.getUserById(userId);
-        return ResponseEntity.ok(bookingService.modifyBooking(id, updates, actor));
-    }
-
-    // New: cancel booking
     @DeleteMapping("/bookings/{id}")
     public ResponseEntity<Booking> cancelBooking(
             @PathVariable Integer id,
@@ -158,33 +74,82 @@ public class BookingController {
         return ResponseEntity.ok(bookingService.cancelBooking(id, actor));
     }
 
-    // New: deny booking (staff only)
-    @PutMapping("/bookings/{id}/deny")
-    public ResponseEntity<Booking> denyBooking(
+    // Staff charging operations
+    @GetMapping("/staff/bookings/queue")
+    public ResponseEntity<List<Booking>> getStaffChargingQueue(
+            @RequestParam Integer staffId,
+            @RequestParam(required = false) String status) {
+        return ResponseEntity.ok(bookingService.getStaffChargingQueue(staffId, status));
+    }
+
+    @PutMapping("/bookings/{id}/start")
+    public ResponseEntity<Booking> startCharging(
             @PathVariable Integer id,
             @RequestParam Integer staffId,
-            @RequestBody(required = false) Map<String, String> request) {
-        User staff = userService.getUserById(staffId);
-        String reason = request != null ? request.get("reason") : null;
-        return ResponseEntity.ok(bookingService.denyBooking(id, staff, reason));
+            @RequestBody(required = false) Map<String, Object> body) {
+        BigDecimal startBattery = body != null && body.get("startBattery") != null
+                ? new BigDecimal(body.get("startBattery").toString())
+                : null;
+        return ResponseEntity.ok(bookingService.startChargingSession(id, staffId, startBattery));
     }
 
-    // New: settlement
-    @PostMapping("/bookings/{id}/settlement")
-    public ResponseEntity<Map<String, Object>> settle(
+    @PutMapping("/bookings/{id}/complete")
+    public ResponseEntity<Map<String, Object>> completeCharging(
             @PathVariable Integer id,
-            @RequestParam Integer userId) {
-        User actor = userService.getUserById(userId);
-        return ResponseEntity.ok(bookingService.settleBooking(id, actor));
+            @RequestParam Integer staffId,
+            @RequestBody CompleteChargingRequest request) {
+        return ResponseEntity.ok(bookingService.completeChargingSession(
+                id,
+                staffId,
+                request.getEndBattery(),
+                request.getEnergyConsumedKwh(),
+                request.getPaymentMethod()
+        ));
     }
 
-    // Placeholder: return inspection upload (extend later with multipart)
-    @PostMapping("/bookings/{id}/return-inspection")
-    public ResponseEntity<String> uploadReturnInspection(
+    @PutMapping("/bookings/{id}/no-show")
+    public ResponseEntity<Booking> markNoShow(
             @PathVariable Integer id,
-            @RequestParam Integer userId) {
-        userService.getUserById(userId);
-        // TODO: implement with file uploads & checklist
-        return ResponseEntity.ok("Return inspection received for booking " + id);
+            @RequestParam Integer staffId) {
+        return ResponseEntity.ok(bookingService.markNoShow(id, staffId));
+    }
+
+    // Admin charging revenue report
+    @GetMapping("/admin/reports/charging")
+    public ResponseEntity<Map<String, Object>> getChargingReport(
+            @RequestParam(required = false) Integer stationId,
+            @RequestParam(required = false) String from,
+            @RequestParam(required = false) String to) {
+        LocalDateTime fromDate = (from != null && !from.isBlank()) ? parseFlexibleDateTime(from) : null;
+        LocalDateTime toDate = (to != null && !to.isBlank()) ? parseFlexibleDateTime(to) : null;
+        return ResponseEntity.ok(bookingService.getChargingRevenueReport(stationId, fromDate, toDate));
+    }
+
+    private LocalDateTime parseFlexibleDateTime(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String trimmed = raw.trim();
+        try {
+            return LocalDateTime.parse(trimmed, DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"));
+        } catch (Exception ignored) {
+            return LocalDateTime.parse(trimmed);
+        }
+    }
+
+    @Data
+    public static class CreateChargingBookingRequest {
+        private Integer stationId;
+        private Integer portId;
+        private Integer vehicleId;
+        private String vehiclePlate;
+        private String startTime;
+        private String endTime;
+        private String notes;
+    }
+
+    @Data
+    public static class CompleteChargingRequest {
+        private BigDecimal endBattery;
+        private BigDecimal energyConsumedKwh;
+        private String paymentMethod;
     }
 }

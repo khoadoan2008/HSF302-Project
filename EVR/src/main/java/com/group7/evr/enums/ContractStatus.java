@@ -1,8 +1,11 @@
 package com.group7.evr.enums;
 
 public enum ContractStatus {
+    PENDING("Pending"),
     ACTIVE("Active"),
     COMPLETED("Completed"),
+    CANCELLED("Cancelled"),
+    DENIED("Denied"),
     VIOLATED("Violated");
 
     private final String value;

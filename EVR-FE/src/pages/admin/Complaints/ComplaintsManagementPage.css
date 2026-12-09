@@ -9,22 +9,22 @@
   justify-content: space-between;
   gap: 1.6rem;
   align-items: center;
-  background: linear-gradient(135deg, rgba(10, 37, 64, 0.92), rgba(6, 18, 34, 0.92));
+  background: var(--evr-hero);
   border-radius: 24px;
   padding: 2.4rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 24px 44px rgba(4, 10, 22, 0.45);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 24px 44px rgba(10, 37, 64, 0.12);
 }
 
 .admin-complaints__hero span {
   display: inline-block;
   padding: 0.4rem 1rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--evr-surface);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--evr-muted);
 }
 
 .admin-complaints__hero h1 {
@@ -34,7 +34,7 @@
 
 .admin-complaints__hero p {
   margin: 0;
-  color: rgba(240, 244, 255, 0.75);
+  color: var(--evr-muted);
   max-width: 520px;
 }
 
@@ -49,14 +49,14 @@
   font-size: 0.85rem;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--evr-muted);
 }
 
 .admin-complaints__filter select {
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  background: #ffffff;
-  color: #000000;
+  border: 1px solid var(--evr-input-border);
+  background: var(--evr-surface);
+  color: var(--evr-text);
   padding: 0.75rem 1rem;
 }
 
@@ -65,24 +65,24 @@
   align-items: center;
   justify-content: center;
   min-height: 200px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--evr-surface);
   border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--evr-border);
 }
 
 .admin-complaints__empty {
   text-align: center;
   border-radius: 24px;
   padding: 2.4rem;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px dashed rgba(255, 255, 255, 0.2);
+  background: var(--evr-surface);
+  border: 1px dashed var(--evr-border);
 }
 
 .admin-complaints__table {
   border-radius: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: 0 24px 44px rgba(4, 10, 22, 0.4);
+  border: 1px solid var(--evr-border);
+  background: var(--evr-surface);
+  box-shadow: 0 24px 44px rgba(10, 37, 64, 0.12);
   overflow-x: auto;
 }
 
@@ -102,16 +102,16 @@
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.12em;
-  color: rgba(255, 255, 255, 0.6);
-  background: rgba(255, 255, 255, 0.05);
+  color: var(--evr-muted);
+  background: var(--evr-blue-tint);
 }
 
 .admin-complaints__table tbody tr:nth-child(odd) {
-  background: rgba(255, 255, 255, 0.02);
+  background: var(--evr-blue-tint);
 }
 
 .admin-complaints__table tbody tr:hover {
-  background: rgba(0, 209, 255, 0.14);
+  background: var(--evr-blue-tint);
 }
 
 .admin-complaints__customer {
@@ -121,7 +121,7 @@
 }
 
 .admin-complaints__customer small {
-  color: rgba(240, 244, 255, 0.65);
+  color: var(--evr-muted);
 }
 
 .admin-complaints__status {
@@ -132,23 +132,23 @@
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 600;
-  color: #ffffff;
-  background: rgba(255, 255, 255, 0.16);
+  color: var(--evr-text);
+  background: var(--evr-surface);
 }
 
 .admin-complaints__status--success {
   background: rgba(0, 196, 140, 0.22);
-  color: #00d1a0;
+  color: var(--evr-success);
 }
 
 .admin-complaints__status--warning {
   background: rgba(255, 184, 0, 0.22);
-  color: #ffb400;
+  color: var(--evr-warning);
 }
 
 .admin-complaints__status--danger {
   background: rgba(255, 92, 67, 0.22);
-  color: #ff6347;
+  color: var(--evr-danger);
 }
 
 @media (max-width: 768px) {

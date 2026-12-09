@@ -7,6 +7,17 @@ import ErrorMessage from '@components/common/ErrorMessage';
 
 import './AdminDashboardPage.css';
 
+const DEFAULT_SUMMARY = {
+  totalVehicles: 0,
+  availableVehicles: 0,
+  vehiclesInUse: 0,
+  maintenanceVehicles: 0,
+  totalStations: 0,
+  totalUsers: 0,
+  totalBookings: 0,
+  totalRevenue: 0,
+};
+
 const AdminDashboardPage = () => {
   const [fleetSummary, setFleetSummary] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -27,18 +38,7 @@ const AdminDashboardPage = () => {
     fetchSummary();
   }, []);
 
-  const defaultSummary = {
-    totalVehicles: 0,
-    availableVehicles: 0,
-    vehiclesInUse: 0,
-    maintenanceVehicles: 0,
-    totalStations: 0,
-    totalUsers: 0,
-    totalBookings: 0,
-    totalRevenue: 0,
-  };
-
-  const summary = { ...defaultSummary, ...(fleetSummary || {}) };
+  const summary = useMemo(() => ({ ...DEFAULT_SUMMARY, ...fleetSummary }), [fleetSummary]);
 
   const metricCards = useMemo(
     () => [
@@ -181,7 +181,7 @@ const AdminDashboardPage = () => {
                   <p>
                     Khai thác dữ liệu doanh thu theo trạm và theo dõi xu hướng sử dụng để tối ưu kế hoạch điều phối.
                   </p>
-                  <Link to="/admin/reports/revenue" className="btn btn-outline-light">
+                  <Link to="/admin/reports/revenue" className="btn btn-outline-secondary">
                     Xem báo cáo doanh thu
                   </Link>
                 </div>
@@ -190,14 +190,14 @@ const AdminDashboardPage = () => {
                   <p>
                     So sánh tỉ lệ thuê theo khung giờ, nhận diện thời điểm cao điểm để lên kế hoạch bổ sung xe.
                   </p>
-                  <Link to="/admin/reports/utilization" className="btn btn-outline-light">
+                  <Link to="/admin/reports/utilization" className="btn btn-outline-secondary">
                     Phân tích hiệu suất
                   </Link>
                 </div>
                 <div className="admin-insight-card">
                   <h3>Dự báo nhu cầu</h3>
                   <p>Tham khảo dự báo để chuẩn bị nguồn lực và chiến dịch khuyến mại phù hợp.</p>
-                  <Link to="/admin/reports/forecast" className="btn btn-outline-light">
+                  <Link to="/admin/reports/forecast" className="btn btn-outline-secondary">
                     Xem dự báo nhu cầu
                   </Link>
                 </div>

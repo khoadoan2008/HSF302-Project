@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { bookingService } from '@services/booking.service';
+import { contractService } from '@services/contract.service';
 import { useAuth } from '@contexts/AuthContext';
 import LoadingSpinner from '@components/common/LoadingSpinner';
 import ErrorMessage from '@components/common/ErrorMessage';
@@ -19,7 +19,7 @@ const SettlementPage = () => {
   useEffect(() => {
     const fetchBooking = async () => {
       try {
-        const data = await bookingService.getBooking(id);
+        const data = await contractService.getContract(id);
         setBooking(data);
       } catch (err) {
         setError(err.response?.data?.message || 'Failed to load booking details');
@@ -37,10 +37,10 @@ const SettlementPage = () => {
     setProcessing(true);
 
     try {
-      await bookingService.settleBooking(id, user.userId);
-      setSuccess('Settlement completed successfully!');
+      await contractService.settleContract(id, user.userId);
+      setSuccess('Tất toán hợp đồng thành công!');
       setTimeout(() => {
-        navigate('/bookings/history');
+        navigate('/contracts/history');
       }, 1500);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to complete settlement');
@@ -80,12 +80,12 @@ const SettlementPage = () => {
               <SuccessMessage message={success} onDismiss={() => setSuccess(null)} />
               {booking && (
                 <>
-                  <h5 className="mb-3">Booking Summary</h5>
+                  <h5 className="mb-3">Thông tin tất toán hợp đồng</h5>
                   <div className="row mb-3">
                     <div className="col-sm-4">
-                      <strong>Booking ID:</strong>
+                      <strong>Mã hợp đồng:</strong>
                     </div>
-                    <div className="col-sm-8">{booking.bookingId}</div>
+                    <div className="col-sm-8">#{booking.contractId}</div>
                   </div>
                   <div className="row mb-3">
                     <div className="col-sm-4">
@@ -116,7 +116,7 @@ const SettlementPage = () => {
                     </button>
                     <button
                       className="btn btn-secondary"
-                      onClick={() => navigate(`/bookings/${id}`)}
+                      onClick={() => navigate(`/contracts/${id}`)}
                     >
                       Cancel
                     </button>

@@ -70,18 +70,18 @@ const RiskUsersPage = () => {
                       <td>{user.phone}</td>
                       <td>
                         <span className={`badge ${
-                          user.riskScore >= 7 ? 'bg-danger' :
-                          user.riskScore >= 5 ? 'bg-warning' :
-                          'bg-info'
+                          user.riskScore >= 7 ? 'text-bg-danger' :
+                          user.riskScore >= 5 ? 'text-bg-warning' :
+                          'text-bg-info'
                         }`}>
                           {user.riskScore || 'N/A'}
                         </span>
                       </td>
                       <td>
                         <span className={`badge ${
-                          user.status === 'Active' ? 'bg-success' :
-                          user.status === 'Suspended' ? 'bg-danger' :
-                          'bg-warning'
+                          user.status === 'Active' ? 'text-bg-success' :
+                          user.status === 'Suspended' ? 'text-bg-danger' :
+                          'text-bg-warning'
                         }`}>
                           {user.status}
                         </span>

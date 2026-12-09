@@ -165,10 +165,10 @@ const LandingPage = () => {
 
     const fetchFleet = async () => {
       try {
-        const data = await vehicleService.getVehicles();
+        const { vehicles } = await vehicleService.getVehicles();
         const modelsMap = new Map();
 
-        (Array.isArray(data) ? data : []).forEach((vehicle) => {
+        vehicles.forEach((vehicle) => {
           const model = vehicle?.model;
           if (!model?.modelId || modelsMap.has(model.modelId)) {
             return;
@@ -224,7 +224,7 @@ const LandingPage = () => {
                 <Link to="/vehicles/search" className="btn btn-primary btn-lg">
                   Khám phá đội xe
                 </Link>
-                <Link to="/stations" className="btn btn-outline-light btn-lg">
+                <Link to="/stations" className="btn btn-outline-secondary btn-lg">
                   Xem trạm gần bạn
                 </Link>
               </div>
@@ -336,10 +336,10 @@ const LandingPage = () => {
             <h2>Sẵn sàng cho hành trình tiếp theo?</h2>
             <p>Đăng ký ngay để nhận ưu đãi thành viên mới và trải nghiệm thuê xe điện chuẩn quốc tế.</p>
             <div className="cta-actions">
-              <Link to="/register" className="btn btn-light btn-lg">
+              <Link to="/register" className="btn btn-primary btn-lg">
                 Đăng ký ngay
               </Link>
-              <Link to="/login" className="btn btn-outline-light btn-lg">
+              <Link to="/login" className="btn btn-outline-secondary btn-lg">
                 Đăng nhập
               </Link>
             </div>

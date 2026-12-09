@@ -7,18 +7,6 @@ import SuccessMessage from '@components/common/SuccessMessage';
 
 import './UserManagementPage.css';
 
-const STATUS_TONE = {
-  ACTIVE: 'success',
-  SUSPENDED: 'warning',
-  DELETED: 'neutral',
-};
-
-const renderStatusBadge = (status) => {
-  const normalized = (status || '').toUpperCase();
-  const tone = STATUS_TONE[normalized] || 'neutral';
-  return <span className={`admin-user__status admin-user__status--${tone}`}>{status || '—'}</span>;
-};
-
 const UserManagementPage = () => {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -57,17 +45,19 @@ const UserManagementPage = () => {
         
         // Extract pagination info
         if (response?.data) {
+          const totalItems = response.data.totalCount ?? response.data.totalElements ?? payload.length;
           setPagination({
-            currentPage: response.data.number ?? filters.page,
-            totalItems: response.data.totalElements ?? payload.length,
-            totalPages: response.data.totalPages ?? Math.ceil((response.data.totalElements ?? payload.length) / filters.size),
+            currentPage: response.data.page ?? response.data.number ?? filters.page,
+            totalItems,
+            totalPages: response.data.totalPages ?? Math.ceil(totalItems / filters.size),
             pageSize: filters.size,
           });
         } else if (response) {
+          const totalItems = response.totalCount ?? response.totalElements ?? payload.length;
           setPagination({
-            currentPage: response.number ?? filters.page,
-            totalItems: response.totalElements ?? payload.length,
-            totalPages: response.totalPages ?? Math.ceil((response.totalElements ?? payload.length) / filters.size),
+            currentPage: response.page ?? response.number ?? filters.page,
+            totalItems,
+            totalPages: response.totalPages ?? Math.ceil(totalItems / filters.size),
             pageSize: filters.size,
           });
         }
@@ -209,8 +199,8 @@ const UserManagementPage = () => {
                         </div>
                       </td>
                       <td>
-                        <span className={`customer-badge ${user.verified ? 'customer-badge--positive' : 'customer-badge--warning'}`}>
-                          {user.verified ? 'Đã xác minh' : 'Chưa xác minh'}
+                        <span className={`customer-badge ${user.emailVerified ? 'customer-badge--positive' : 'customer-badge--warning'}`}>
+                          {user.emailVerified ? 'Đã xác minh' : 'Chưa xác minh'}
                         </span>
                       </td>
                     </tr>

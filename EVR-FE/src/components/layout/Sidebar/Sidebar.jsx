@@ -58,8 +58,10 @@ const Sidebar = () => {
       case USER_ROLES.CUSTOMER:
         return [
           { path: '/dashboard', label: 'Dashboard', icon: '📊' },
-          { path: '/bookings/history', label: 'My Bookings', icon: '📅' },
-          { path: '/bookings/create', label: 'New Booking', icon: '➕' },
+          { path: '/contracts/history', label: 'Hợp đồng xe', icon: '📄' },
+          { path: '/contracts/create', label: 'Thuê xe mới', icon: '🚗' },
+          { path: '/bookings/create', label: 'Đặt trạm sạc', icon: '⚡' },
+          { path: '/bookings/history', label: 'Lịch sử sạc', icon: '📅' },
           { path: '/dashboard/analytics', label: 'Analytics', icon: '📈' },
           { path: '/profile', label: 'Profile', icon: '👤' },
         ];
@@ -131,7 +133,7 @@ const Sidebar = () => {
                 <Link
                   className={`nav-link d-flex align-items-center ${
                     collapsed ? 'justify-content-center' : ''
-                  } ${isActive(item.path) ? 'active fw-bold bg-primary text-white' : ''}`}
+                  } ${isActive(item.path) ? 'active fw-bold' : ''}`}
                   to={item.path}
                   title={collapsed ? item.label : ''}
                 >

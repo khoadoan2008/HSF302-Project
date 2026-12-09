@@ -3,8 +3,10 @@ package com.group7.evr.enums;
 public enum BookingStatus {
     PENDING("Pending"),
     CONFIRMED("Confirmed"),
-    CANCELLED("Cancelled"),
+    CHARGING("Charging"),
     COMPLETED("Completed"),
+    CANCELLED("Cancelled"),
+    NO_SHOW("No-Show"),
     DENIED("Denied");
 
     private final String value;
@@ -28,7 +30,7 @@ public enum BookingStatus {
         }
         String normalized = input.trim();
         try {
-            return BookingStatus.valueOf(normalized.toUpperCase());
+            return BookingStatus.valueOf(normalized.toUpperCase().replace("-", "_"));
         } catch (IllegalArgumentException ex) {
             for (BookingStatus status : values()) {
                 if (status.value.equalsIgnoreCase(normalized)) {

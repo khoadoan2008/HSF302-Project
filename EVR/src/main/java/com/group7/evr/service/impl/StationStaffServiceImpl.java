@@ -31,7 +31,7 @@ public class StationStaffServiceImpl implements StationStaffService {
     /* @Autowired
     private PaymentRepository paymentRepository; */
     @Autowired
-    private ComplaintRepository complaintRepository;
+    private FeedbackRepository feedbackRepository;
     @Autowired
     private AuditLogRepository auditLogRepository;
     @Autowired
@@ -47,12 +47,12 @@ public class StationStaffServiceImpl implements StationStaffService {
         if (stationId == null) {
             throw new RuntimeException("Staff not assigned to a station");
         }
-        if ("Booked".equalsIgnoreCase(status)) {
-            // Get vehicles with Pending or Confirmed bookings
-            List<Booking> bookings = bookingRepository.findByStationStationIdAndBookingStatusIn(
-                    stationId, List.of(BookingStatus.PENDING, BookingStatus.CONFIRMED));
-            return bookings.stream()
-                    .map(Booking::getVehicle)
+        if ("Booked".equalsIgnoreCase(status) || "Contracted".equalsIgnoreCase(status)) {
+            List<Contract> contracts = contractRepository.findByStationStationIdAndStatusIn(
+                    stationId, List.of(ContractStatus.PENDING, ContractStatus.ACTIVE));
+            return contracts.stream()
+                    .map(Contract::getVehicle)
+                    .filter(v -> v != null)
                     .distinct()
                     .toList();
         }
@@ -90,8 +90,7 @@ public class StationStaffServiceImpl implements StationStaffService {
             throw new IllegalStateException("Nhân viên không thuộc trạm quản lý xe này");
         }
 
-        if (contract.getBooking() != null && contract.getBooking().getVehicle() != null
-                && !contract.getBooking().getVehicle().getVehicleId().equals(vehicleId)) {
+        if (contract.getVehicle() != null && !contract.getVehicle().getVehicleId().equals(vehicleId)) {
             throw new IllegalArgumentException("Xe bàn giao không khớp với xe trong hợp đồng");
         }
 
@@ -129,7 +128,7 @@ public class StationStaffServiceImpl implements StationStaffService {
     }
 
     @Override
-    public Contract signContract(Integer staffId, Integer bookingId, String renterSignature, String staffSignature) {
+    public Contract signContract(Integer staffId, Integer contractId, String renterSignature, String staffSignature) {
         if (renterSignature == null || renterSignature.trim().isEmpty()
                 || staffSignature == null || staffSignature.trim().isEmpty()) {
             throw new IllegalArgumentException("Chữ ký khách hàng và chữ ký nhân viên không được để trống");
@@ -137,32 +136,37 @@ public class StationStaffServiceImpl implements StationStaffService {
 
         User staff = userRepository.findById(staffId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân viên"));
-        Booking booking = bookingRepository.findById(bookingId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy booking #" + bookingId));
+        Contract contract = contractRepository.findById(contractId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy hợp đồng #" + contractId));
 
-        if (staff.getStation() == null || booking.getStation() == null
-                || !booking.getStation().getStationId().equals(staff.getStation().getStationId())) {
-            throw new IllegalStateException("Nhân viên không thuộc trạm của booking này");
+        if (staff.getStation() == null || contract.getStation() == null
+                || !contract.getStation().getStationId().equals(staff.getStation().getStationId())) {
+            throw new IllegalStateException("Nhân viên không thuộc trạm quản lý hợp đồng này");
         }
 
-        if (BookingStatus.CANCELLED.equals(booking.getBookingStatus())
-                || BookingStatus.DENIED.equals(booking.getBookingStatus())) {
-            throw new IllegalStateException("Không thể ký hợp đồng cho booking đã hủy hoặc bị từ chối");
+        if (ContractStatus.CANCELLED.equals(contract.getStatus())
+                || ContractStatus.DENIED.equals(contract.getStatus())) {
+            throw new IllegalStateException("Không thể ký hợp đồng đã hủy hoặc bị từ chối");
         }
 
-        Contract contract = contractRepository.findByBookingBookingId(bookingId).orElseGet(Contract::new);
-        if (contract.getContractId() != null && ContractStatus.COMPLETED.equals(contract.getStatus())) {
+        if (ContractStatus.COMPLETED.equals(contract.getStatus())) {
             throw new IllegalStateException("Hợp đồng đã hoàn tất, không thể ký lại");
         }
 
-        contract.setBooking(booking);
+        contract.setStaff(staff);
         contract.setRenterSignature(renterSignature.trim());
         contract.setStaffSignature(staffSignature.trim());
         contract.setSignedAt(LocalDateTime.now());
         contract.setStatus(ContractStatus.ACTIVE);
 
+        if (contract.getVehicle() != null) {
+            Vehicle vehicle = contract.getVehicle();
+            vehicle.setStatus(VehicleStatus.RENTED);
+            vehicleRepository.save(vehicle);
+        }
+
         Contract savedContract = contractRepository.save(contract);
-        logAudit(staff, "Signed contract " + savedContract.getContractId() + " for booking " + bookingId);
+        logAudit(staff, "Signed & activated contract " + savedContract.getContractId());
         return savedContract;
     }
 
@@ -203,7 +207,7 @@ public class StationStaffServiceImpl implements StationStaffService {
     }
 
     @Override
-    public Complaint reportVehicleIssue(Integer staffId, Integer vehicleId, String issueDescription) {
+    public Feedback reportVehicleIssue(Integer staffId, Integer vehicleId, String issueDescription) {
         User staff = userRepository.findById(staffId)
                 .orElseThrow(() -> new RuntimeException("Staff not found"));
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
@@ -214,24 +218,35 @@ public class StationStaffServiceImpl implements StationStaffService {
             throw new RuntimeException("Unauthorized station");
         }
 
-        Complaint complaint = new Complaint();
+        Feedback complaint = new Feedback();
         complaint.setContract(null); // No contract for maintenance issues
         complaint.setUser(staff); // Staff reporting
         complaint.setStaff(null);
-        complaint.setIssueDescription(issueDescription + " for vehicle " + vehicleId);
+        complaint.setType(FeedbackType.COMPLAINT);
+        complaint.setComment(issueDescription + " for vehicle " + vehicleId);
         complaint.setStatus(ComplaintStatus.PENDING);
-        Complaint savedComplaint = complaintRepository.save(complaint);
+        Feedback savedComplaint = feedbackRepository.save(complaint);
         logAudit(staff, "Reported issue for vehicle " + vehicleId);
         return savedComplaint;
     }
 
     @Override
     public Maintenance createMaintenance(Integer staffId, Integer vehicleId, String issue, LocalDateTime scheduledAt) {
-        User staff = userRepository.findById(staffId).orElseThrow();
-        Vehicle vehicle = vehicleRepository.findById(vehicleId).orElseThrow();
-        if (!vehicle.getStation().getStationId().equals(staff.getStation().getStationId())) {
-            throw new RuntimeException("Unauthorized station");
+        User staff = userRepository.findById(staffId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân viên"));
+        Vehicle vehicle = vehicleRepository.findById(vehicleId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy xe"));
+        if (staff.getStation() == null || vehicle.getStation() == null
+                || !vehicle.getStation().getStationId().equals(staff.getStation().getStationId())) {
+            throw new IllegalStateException("Nhân viên không thuộc trạm quản lý xe này");
         }
+        if (VehicleStatus.RENTED.equals(vehicle.getStatus())) {
+            throw new IllegalStateException("Không thể đưa xe đang cho thuê vào bảo trì");
+        }
+
+        vehicle.setStatus(VehicleStatus.MAINTENANCE);
+        vehicleRepository.save(vehicle);
+
         Maintenance m = new Maintenance();
         m.setVehicle(vehicle);
         m.setStation(staff.getStation());
@@ -246,10 +261,13 @@ public class StationStaffServiceImpl implements StationStaffService {
 
     @Override
     public Maintenance updateMaintenance(Integer staffId, Integer maintenanceId, String status, String remarks) {
-        User staff = userRepository.findById(staffId).orElseThrow();
-        Maintenance m = maintenanceRepository.findById(maintenanceId).orElseThrow();
-        if (!m.getStation().getStationId().equals(staff.getStation().getStationId())) {
-            throw new RuntimeException("Unauthorized station");
+        User staff = userRepository.findById(staffId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân viên"));
+        Maintenance m = maintenanceRepository.findById(maintenanceId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy phiếu bảo trì #" + maintenanceId));
+        if (staff.getStation() == null || m.getStation() == null
+                || !m.getStation().getStationId().equals(staff.getStation().getStationId())) {
+            throw new IllegalStateException("Nhân viên không thuộc trạm quản lý phiếu bảo trì này");
         }
         m.setStatus(MaintenanceStatus.fromString(status));
         m.setRemarks(remarks);
@@ -257,17 +275,40 @@ public class StationStaffServiceImpl implements StationStaffService {
             m.setClosedAt(LocalDateTime.now());
         }
         Maintenance saved = maintenanceRepository.save(m);
+
+        // Restore vehicle to AVAILABLE when closing maintenance if no other open maintenance remains
+        if (MaintenanceStatus.CLOSED.equals(saved.getStatus()) && saved.getVehicle() != null) {
+            Vehicle vehicle = saved.getVehicle();
+            boolean hasOtherActive = maintenanceRepository.findByStationStationId(staff.getStation().getStationId()).stream()
+                    .filter(other -> !other.getMaintenanceId().equals(saved.getMaintenanceId()))
+                    .filter(other -> other.getVehicle() != null && other.getVehicle().getVehicleId().equals(vehicle.getVehicleId()))
+                    .anyMatch(other -> other.getStatus() == MaintenanceStatus.OPEN || other.getStatus() == MaintenanceStatus.IN_PROGRESS);
+            if (!hasOtherActive && VehicleStatus.MAINTENANCE.equals(vehicle.getStatus())) {
+                vehicle.setStatus(VehicleStatus.AVAILABLE);
+                vehicle.setLastMaintenanceDate(java.sql.Date.valueOf(java.time.LocalDate.now()));
+                vehicleRepository.save(vehicle);
+            }
+        }
+
         logAudit(staff, "Updated maintenance " + maintenanceId + " to " + status);
         return saved;
     }
 
     @Override
     public List<Maintenance> listMaintenance(Integer staffId, String status) {
-        User staff = userRepository.findById(staffId).orElseThrow();
-        if (status != null && !status.trim().isEmpty()) {
-            return maintenanceRepository.findByStatus(MaintenanceStatus.fromString(status));
+        User staff = userRepository.findById(staffId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân viên"));
+        if (staff.getStation() == null || staff.getStation().getStationId() == null) {
+            throw new IllegalStateException("Nhân viên chưa được phân công trạm");
         }
-        return maintenanceRepository.findByStationStationId(staff.getStation().getStationId());
+        List<Maintenance> stationRecords = maintenanceRepository.findByStationStationId(staff.getStation().getStationId());
+        if (status != null && !status.trim().isEmpty()) {
+            MaintenanceStatus targetStatus = MaintenanceStatus.fromString(status);
+            return stationRecords.stream()
+                    .filter(m -> targetStatus.equals(m.getStatus()))
+                    .toList();
+        }
+        return stationRecords;
     }
 
     // ============ PRIVATE HELPER METHODS ============

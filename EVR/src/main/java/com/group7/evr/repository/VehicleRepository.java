@@ -1,7 +1,7 @@
 package com.group7.evr.repository;
 
 import com.group7.evr.entity.Vehicle;
-import com.group7.evr.enums.BookingStatus;
+import com.group7.evr.enums.ContractStatus;
 import com.group7.evr.enums.VehicleStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -25,11 +25,11 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Integer> {
         WHERE v.station.stationId = :stationId
           AND v.status <> :excludedStatus
           AND NOT EXISTS (
-              SELECT b FROM Booking b
-              WHERE b.vehicle.vehicleId = v.vehicleId
-                AND b.bookingStatus IN :activeStatuses
-                AND b.startTime < :endTime
-                AND b.endTime > :startTime
+              SELECT c FROM Contract c
+              WHERE c.vehicle.vehicleId = v.vehicleId
+                AND c.status IN :activeStatuses
+                AND c.startTime < :endTime
+                AND c.endTime > :startTime
           )
     """)
     List<Vehicle> findAvailableVehiclesForTimeRange(
@@ -37,6 +37,6 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Integer> {
             @Param("startTime") LocalDateTime startTime,
             @Param("endTime") LocalDateTime endTime,
             @Param("excludedStatus") VehicleStatus excludedStatus,
-            @Param("activeStatuses") Collection<BookingStatus> activeStatuses
+            @Param("activeStatuses") Collection<ContractStatus> activeStatuses
     );
 }

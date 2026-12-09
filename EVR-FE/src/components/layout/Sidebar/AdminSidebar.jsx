@@ -18,12 +18,14 @@ const AdminSidebar = ({ collapsed }) => {
         items: [
           { path: '/admin/dashboard', label: 'Dashboard', icon: 'grid' },
           { path: '/admin/reports/revenue', label: 'Báo cáo doanh thu', icon: 'bar-chart-2' },
+          { path: '/admin/reports/charging', label: 'Doanh thu trạm sạc', icon: 'zap' },
         ],
       },
       {
         section: 'Quản lý hệ thống',
         items: [
           { path: '/admin/stations', label: 'Trạm', icon: 'map-pin' },
+          { path: '/admin/charging-ports', label: 'Trụ sạc', icon: 'zap' },
           { path: '/admin/vehicles', label: 'Đội xe', icon: 'truck' },
           { path: '/admin/staff', label: 'Nhân sự', icon: 'users' },
           { path: '/admin/users', label: 'Khách hàng', icon: 'user-check' },
@@ -147,6 +149,9 @@ const AdminSidebar = ({ collapsed }) => {
         <symbol id="icon-trending-up" viewBox="0 0 24 24">
           <polyline points="23 6 13.5 15.5 8.5 10.5 1 18" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
           <polyline points="17 6 23 6 23 12" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </symbol>
+        <symbol id="icon-zap" viewBox="0 0 24 24">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none" />
         </symbol>
       </svg>
     </aside>

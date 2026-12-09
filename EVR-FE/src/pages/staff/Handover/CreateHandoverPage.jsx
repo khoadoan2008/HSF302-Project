@@ -4,7 +4,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@contexts/AuthContext';
 import { staffService } from '@services/staff.service';
 import { vehicleService } from '@services/vehicle.service';
-import { bookingService } from '@services/booking.service';
+import { contractService } from '@services/contract.service';
 import LoadingSpinner from '@components/common/LoadingSpinner';
 import ErrorMessage from '@components/common/ErrorMessage';
 import SuccessMessage from '@components/common/SuccessMessage';
@@ -29,7 +29,6 @@ const CreateHandoverPage = () => {
   });
   const [vehicles, setVehicles] = useState([]);
   const [contracts, setContracts] = useState([]);
-  const [selectedBookingId, setSelectedBookingId] = useState('');
   const [photos, setPhotos] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
@@ -41,7 +40,7 @@ const CreateHandoverPage = () => {
       try {
         const [vehiclesResponse, contractsResponse] = await Promise.all([
           vehicleService.getVehicles(),
-          bookingService.getStaffContracts(user.userId).catch(() => ({ contracts: [] })),
+          contractService.getStaffContracts(user.userId).catch(() => ({ contracts: [] })),
         ]);
 
         const vehicleList = Array.isArray(vehiclesResponse)
@@ -54,22 +53,23 @@ const CreateHandoverPage = () => {
         const rawContracts = Array.isArray(contractsResponse?.contracts)
           ? contractsResponse.contracts
           : [];
-        const signedContracts = rawContracts.filter((item) => item?.contract?.contractId);
-        setContracts(signedContracts);
+        const normalizedContracts = rawContracts
+          .map((item) => item?.contract || item)
+          .filter((c) => c?.contractId);
+        setContracts(normalizedContracts);
 
         if (initialContractId) {
-          const matched = signedContracts.find(
-            (item) => String(item.contract.contractId) === String(initialContractId)
+          const matched = normalizedContracts.find(
+            (c) => String(c.contractId) === String(initialContractId)
           );
           if (matched) {
-            setSelectedBookingId(matched.booking?.bookingId || '');
             setFormData((prev) => ({
               ...prev,
-              vehicleId: prev.vehicleId || String(matched.booking?.vehicle?.vehicleId || ''),
+              vehicleId: prev.vehicleId || String(matched.vehicle?.vehicleId || ''),
               battery:
                 prev.battery ||
-                (matched.booking?.vehicle?.batteryLevel != null
-                  ? String(matched.booking.vehicle.batteryLevel)
+                (matched.vehicle?.batteryLevel != null
+                  ? String(matched.vehicle.batteryLevel)
                   : ''),
             }));
           }
@@ -92,11 +92,10 @@ const CreateHandoverPage = () => {
 
     if (name === 'contractId' && value) {
       const selectedItem = contracts.find(
-        (item) => String(item.contract.contractId) === String(value)
+        (c) => String(c.contractId) === String(value)
       );
       if (selectedItem) {
-        const veh = selectedItem.booking?.vehicle;
-        setSelectedBookingId(selectedItem.booking?.bookingId || '');
+        const veh = selectedItem.vehicle;
         setFormData((prev) => ({
           ...prev,
           contractId: value,
@@ -144,8 +143,8 @@ const CreateHandoverPage = () => {
       );
       setSuccess('Đã tạo biên bản bàn giao xe và cập nhật mức pin thành công.');
       setTimeout(() => {
-        if (selectedBookingId) {
-          navigate(`/staff/contracts/${selectedBookingId}`);
+        if (formData.contractId) {
+          navigate(`/staff/contracts/${formData.contractId}`);
         } else {
           navigate('/staff/contracts');
         }
@@ -190,11 +189,10 @@ const CreateHandoverPage = () => {
                 >
                   <option value="">Chọn hợp đồng</option>
                   {contracts.length > 0 ? (
-                    contracts.map((item) => (
-                      <option key={item.contract.contractId} value={item.contract.contractId}>
-                        Hợp đồng #{item.contract.contractId} (Booking #{item.booking?.bookingId}) –{' '}
-                        {item.booking?.vehicle?.plateNumber || 'Chưa có biển số'} –{' '}
-                        {item.booking?.user?.name || 'Khách hàng'}
+                    contracts.map((c) => (
+                      <option key={c.contractId} value={c.contractId}>
+                        Hợp đồng #{c.contractId} – {c.vehicle?.plateNumber || 'Chưa có biển số'} –{' '}
+                        {c.user?.name || 'Khách hàng'}
                       </option>
                     ))
                   ) : (
@@ -204,7 +202,7 @@ const CreateHandoverPage = () => {
                   )}
                 </select>
                 {contracts.length === 0 && !loadingData && (
-                  <small style={{ color: 'rgba(255, 255, 255, 0.7)', display: 'block', marginTop: '0.5rem' }}>
+                  <small style={{ color: 'var(--evr-muted)', display: 'block', marginTop: '0.5rem' }}>
                     Chưa có hợp đồng nào được ký tại trạm của bạn. Vào mục Hợp đồng để ký hợp đồng trước khi bàn giao.
                   </small>
                 )}
@@ -274,7 +272,7 @@ const CreateHandoverPage = () => {
               <button type="submit" className="btn btn-primary" disabled={submitting || contracts.length === 0}>
                 {submitting ? <LoadingSpinner size="sm" /> : 'Lưu biên bản bàn giao'}
               </button>
-              <button type="button" className="btn btn-outline-light" onClick={() => navigate(-1)}>
+              <button type="button" className="btn btn-outline-secondary" onClick={() => navigate(-1)}>
                 Hủy
               </button>
             </div>

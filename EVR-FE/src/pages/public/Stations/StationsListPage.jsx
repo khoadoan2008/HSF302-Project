@@ -99,11 +99,11 @@ const StationsListPage = () => {
                 trống và dịch vụ hỗ trợ tại từng trạm.
               </p>
               <div className="stations-hero__cta">
-                <Link to="/stations/nearby" className="btn btn-light btn-lg">
+                <Link to="/stations/nearby" className="btn btn-primary btn-lg">
                   Tìm trạm gần nhất
                 </Link>
-                <Link to="/vehicles/search" className="btn btn-outline-light btn-lg">
-                  Đặt xe ngay
+                <Link to="/vehicles/search" className="btn btn-outline-secondary btn-lg">
+                  Thuê xe ngay
                 </Link>
               </div>
             </div>
@@ -189,12 +189,20 @@ const StationsListPage = () => {
                             </span>
                           </div>
 
-                          <Link
-                            to={`/vehicles/available?stationId=${station.stationId}`}
-                            className="btn btn-primary station-card__action"
-                          >
-                            Xem xe tại trạm
-                          </Link>
+                          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                            <Link
+                              to={`/vehicles/available?stationId=${station.stationId}`}
+                              className="btn btn-primary station-card__action"
+                            >
+                              Xem xe tại trạm
+                            </Link>
+                            <Link
+                              to={`/stations/${station.stationId}/charging-ports`}
+                              className="btn btn-outline-primary station-card__action"
+                            >
+                              ⚡ Trụ sạc
+                            </Link>
+                          </div>
                         </div>
                       </article>
                     );

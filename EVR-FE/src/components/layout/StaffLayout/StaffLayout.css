@@ -1,14 +1,13 @@
 .staff-shell {
   min-height: 100vh;
-  background: radial-gradient(circle at 10% -10%, rgba(0, 209, 255, 0.12), transparent 55%),
-    radial-gradient(circle at 90% -10%, rgba(21, 255, 179, 0.12), transparent 55%),
-    linear-gradient(180deg, rgba(8, 16, 30, 0.85), rgba(4, 8, 16, 0.95));
-  color: #f2f6ff;
+  background: var(--evr-page);
+  color: var(--evr-text);
   display: flex;
   flex-direction: column;
 }
 
 .staff-shell__body {
+  position: relative;
   display: flex;
   min-height: 0;
   flex: 1;
@@ -16,6 +15,7 @@
 
 .staff-shell__content {
   flex: 1;
+  min-width: 0;
   padding: 2.5rem;
   overflow-y: auto;
 }
@@ -29,23 +29,23 @@
 /* Global styles for all select/dropdown elements in staff pages */
 .staff-shell__content select,
 .staff-shell__content .form-select {
-  background: #ffffff !important;
-  color: #0a2540 !important;
-  border: 1px solid rgba(15, 40, 80, 0.2) !important;
+  background-color: var(--evr-surface) !important;
+  color: var(--evr-text) !important;
+  border: 1px solid var(--evr-input-border) !important;
 }
 
 .staff-shell__content select:focus,
 .staff-shell__content .form-select:focus {
-  background: #ffffff !important;
-  color: #0a2540 !important;
-  border-color: rgba(0, 209, 255, 0.5) !important;
-  box-shadow: 0 0 0 3px rgba(0, 209, 255, 0.2) !important;
+  background-color: var(--evr-surface) !important;
+  color: var(--evr-text) !important;
+  border-color: var(--evr-primary) !important;
+  box-shadow: 0 0 0 3px var(--evr-focus) !important;
 }
 
 .staff-shell__content select option,
 .staff-shell__content .form-select option {
-  background: #ffffff !important;
-  color: #0a2540 !important;
+  background: var(--evr-surface) !important;
+  color: var(--evr-text) !important;
 }
 
 

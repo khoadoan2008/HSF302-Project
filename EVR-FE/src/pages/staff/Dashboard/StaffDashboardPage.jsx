@@ -5,11 +5,18 @@ import './StaffDashboardPage.css';
 
 const quickLinks = [
   {
-    title: 'Check-in khách',
-    description: 'Xác nhận khách đến nhận xe và hoàn tất thủ tục.',
-    cta: 'Đi tới check-in',
-    href: '/staff/bookings/check-in',
+    title: 'Bàn giao xe (Hợp đồng)',
+    description: 'Xác nhận hợp đồng thuê xe, ký bàn giao và kiểm tra xe cho khách.',
+    cta: 'Đi tới giao xe',
+    href: '/staff/contracts/check-in',
     variant: 'primary',
+  },
+  {
+    title: 'Vận hành trạm sạc (Booking)',
+    description: 'Check-in phiên sạc, nhập sản lượng điện kWh và thu phí trụ sạc.',
+    cta: 'Hàng đợi trạm sạc',
+    href: '/staff/bookings',
+    variant: 'teal',
   },
   {
     title: 'Theo dõi bảo dưỡng',
@@ -30,27 +37,9 @@ const StaffDashboardPage = () => {
           <div>
             <span>EVR Station</span>
             <h1>Xin chào, {user?.name || 'nhân viên EVR'}!</h1>
-            <p>Quản lý vận hành trạm, hỗ trợ khách hàng và đảm bảo xe luôn sẵn sàng.</p>
+            <p>Quản lý hợp đồng thuê xe trực tiếp, vận hành booking trạm sạc và bảo dưỡng đội xe tại trạm.</p>
           </div>
         </section>
-
-        {/* <section className="staff-dashboard__metrics">
-          <article>
-            <span>Check-in hôm nay</span>
-            <strong>0</strong>
-            <p>Sẵn sàng đón khách đúng giờ.</p>
-          </article>
-          <article>
-            <span>Xe cần kiểm tra</span>
-            <strong>0</strong>
-            <p>Kiểm tra thông tin trong mục bảo dưỡng.</p>
-          </article>
-          <article>
-            <span>Bàn giao trong ngày</span>
-            <strong>0</strong>
-            <p>Ghi nhận nhật ký ca trực đầy đủ.</p>
-          </article>
-        </section> */}
 
         <section className="staff-dashboard__links">
           {quickLinks.map((item) => (
@@ -69,4 +58,3 @@ const StaffDashboardPage = () => {
 };
 
 export default StaffDashboardPage;
-

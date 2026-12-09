@@ -110,7 +110,7 @@ const EditProfilePage = () => {
                 <button type="button" className="btn btn-ghost" onClick={() => navigate(-1)}>
                   Quay lại
                 </button>
-                <Link to="/profile/security" className="btn btn-outline-light">
+                <Link to="/profile/security" className="btn btn-outline-secondary">
                   Quản lý bảo mật
                 </Link>
               </div>

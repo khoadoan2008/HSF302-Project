@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import AdminLayout from '@components/layout/AdminLayout/AdminLayout';
 import { adminService } from '@services/admin.service';
 import { staffService } from '@services/staff.service';
@@ -10,6 +11,7 @@ import SuccessMessage from '@components/common/SuccessMessage';
 import './StaffSchedulePage.css';
 
 const CreateStaffSchedulePage = () => {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     staffId: '',
     stationId: '',
@@ -33,7 +35,7 @@ const CreateStaffSchedulePage = () => {
         ]);
         setStaffList(staffData);
         setStations(stationsData);
-      } catch (err) {
+      } catch {
         setError('Failed to load data');
       } finally {
         setLoadingData(false);
@@ -185,7 +187,7 @@ const CreateStaffSchedulePage = () => {
               <button type="submit" className="btn btn-primary" disabled={loading}>
                 {loading ? <LoadingSpinner size="sm" /> : 'Tạo lịch làm việc'}
               </button>
-              <button type="button" className="btn btn-outline-light" onClick={() => window.history.back()}>
+              <button type="button" className="btn btn-outline-secondary" onClick={() => window.history.back()}>
                 Hủy
               </button>
             </div>

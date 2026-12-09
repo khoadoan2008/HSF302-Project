@@ -28,9 +28,9 @@ const normalizeModelImage = (rawPath) => {
 const fallbackModelImage = (vehicle) => {
   const modelCode = vehicle?.model?.modelName || vehicle?.model?.vehicleType || vehicle?.model?.brand || '';
   const normalized = modelCode.toLowerCase().replace(/\s+/g, '');
-  if (normalized.includes('urban') || normalized.includes('compact')) return '/images/models/urban-compact.svg';
-  if (normalized.includes('executive') || normalized.includes('sedan')) return '/images/models/executive-sedan.svg';
-  if (normalized.includes('adventure') || normalized.includes('suv')) return '/images/models/adventure-suv.svg';
+  if (normalized.includes('urban') || normalized.includes('compact')) return '/images/vehicles/urban-compact.svg';
+  if (normalized.includes('executive') || normalized.includes('sedan')) return '/images/vehicles/executive-sedan.svg';
+  if (normalized.includes('adventure') || normalized.includes('suv')) return '/images/vehicles/adventure-suv.svg';
   return '/images/models/default-vehicle.svg';
 };
 
@@ -57,17 +57,10 @@ const CreateMaintenancePage = () => {
   useEffect(() => {
     const fetchVehicles = async () => {
       try {
-        const data = await vehicleService.getVehicles();
-        setVehicles(data);
-        
-        // If vehicleId is provided, find and set the selected vehicle
-        if (vehicleIdParam) {
-          const vehicle = data.find(v => v.vehicleId === Number(vehicleIdParam));
-          if (vehicle) {
-            setSelectedVehicle(vehicle);
-          }
-        }
-      } catch (err) {
+        const { vehicles: vehicleList } = await vehicleService.getVehicles();
+        setVehicles(vehicleList);
+        setSelectedVehicle(vehicleList.find(vehicle => vehicle.vehicleId === Number(vehicleIdParam)) ?? null);
+      } catch {
         setError('Không thể tải danh sách xe.');
       } finally {
         setLoadingData(false);
@@ -231,7 +224,7 @@ const CreateMaintenancePage = () => {
               </button>
               <button
                 type="button"
-                className="btn btn-outline-light"
+                className="btn btn-outline-secondary"
                 onClick={() => navigate('/staff/maintenance')}
               >
                 Hủy

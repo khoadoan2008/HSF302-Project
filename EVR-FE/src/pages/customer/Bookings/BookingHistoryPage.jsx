@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '@contexts/AuthContext';
-import { bookingService } from '@services/booking.service';
+import { contractService } from '@services/contract.service';
 import CustomerLayout from '@components/layout/CustomerLayout/CustomerLayout';
 import LoadingSpinner from '@components/common/LoadingSpinner';
 import ErrorMessage from '@components/common/ErrorMessage';
@@ -10,24 +10,26 @@ import './BookingHistoryPage.css';
 
 const STATUS_TONE = {
   COMPLETED: 'positive',
-  CONFIRMED: 'info',
+  ACTIVE: 'info',
   PENDING: 'warning',
   CANCELLED: 'neutral',
   DENIED: 'danger',
+  VIOLATED: 'danger',
 };
 
 const STATUS_LABEL = {
   COMPLETED: 'Hoàn tất',
-  CONFIRMED: 'Đã xác nhận',
-  PENDING: 'Chờ duyệt',
+  ACTIVE: 'Đang thuê',
+  PENDING: 'Chờ nhận xe',
   CANCELLED: 'Đã hủy',
   DENIED: 'Đã từ chối',
+  VIOLATED: 'Vi phạm',
 };
 
 const STATUS_OPTIONS = [
   { value: '', label: 'Tất cả' },
-  { value: 'PENDING', label: 'Chờ duyệt' },
-  { value: 'CONFIRMED', label: 'Đã xác nhận' },
+  { value: 'PENDING', label: 'Chờ nhận xe' },
+  { value: 'ACTIVE', label: 'Đang thuê' },
   { value: 'COMPLETED', label: 'Hoàn tất' },
   { value: 'CANCELLED', label: 'Đã hủy' },
   { value: 'DENIED', label: 'Đã từ chối' },
@@ -42,7 +44,7 @@ const SORT_OPTIONS = [
 
 const BookingHistoryPage = () => {
   const { user } = useAuth();
-  const [bookings, setBookings] = useState([]);
+  const [contracts, setContracts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [statusFilter, setStatusFilter] = useState('');
@@ -54,7 +56,7 @@ const BookingHistoryPage = () => {
   const [totalCount, setTotalCount] = useState(0);
 
   useEffect(() => {
-    const fetchBookings = async () => {
+    const fetchContracts = async () => {
       if (!user?.userId) {
         setLoading(false);
         return;
@@ -62,7 +64,7 @@ const BookingHistoryPage = () => {
 
       setLoading(true);
       try {
-        const data = await bookingService.getUserBookingsAdvanced(
+        const data = await contractService.getUserContractsAdvanced(
           user.userId,
           statusFilter || null,
           null,
@@ -70,46 +72,43 @@ const BookingHistoryPage = () => {
           page,
           size
         );
-        
-        if (data && typeof data === 'object' && 'bookings' in data) {
-          setBookings(Array.isArray(data.bookings) ? data.bookings : []);
+
+        if (data && typeof data === 'object' && 'contracts' in data) {
+          setContracts(Array.isArray(data.contracts) ? data.contracts : []);
           setTotalPages(data.totalPages || 0);
           setTotalCount(data.totalCount || 0);
         } else {
-          // Fallback to simple API if advanced doesn't return pagination
-          const simpleData = await bookingService.getUserBookings(user.userId);
-          const allBookings = Array.isArray(simpleData) ? simpleData : [];
-          setBookings(allBookings);
-          setTotalPages(Math.ceil(allBookings.length / size));
-          setTotalCount(allBookings.length);
+          const simpleData = await contractService.getUserContracts(user.userId);
+          const allContracts = Array.isArray(simpleData) ? simpleData : [];
+          setContracts(allContracts);
+          setTotalPages(Math.ceil(allContracts.length / size));
+          setTotalCount(allContracts.length);
         }
       } catch (err) {
-        setError(err.response?.data?.message || 'Không thể tải lịch sử đặt xe.');
-        setBookings([]);
+        setError(err.response?.data?.message || 'Không thể tải danh sách hợp đồng thuê xe.');
+        setContracts([]);
       } finally {
         setLoading(false);
       }
     };
 
-    fetchBookings();
+    fetchContracts();
   }, [user, statusFilter, page, size]);
 
-  const filteredAndSortedBookings = useMemo(() => {
-    let result = [...bookings];
+  const filteredAndSortedContracts = useMemo(() => {
+    let result = [...contracts];
 
-    // Apply search filter
     if (searchQuery.trim()) {
       const query = searchQuery.toLowerCase();
       result = result.filter(
-        (booking) =>
-          booking.bookingId?.toString().includes(query) ||
-          booking.vehicle?.model?.modelName?.toLowerCase().includes(query) ||
-          booking.vehicle?.plateNumber?.toLowerCase().includes(query) ||
-          booking.station?.name?.toLowerCase().includes(query)
+        (contract) =>
+          contract.contractId?.toString().includes(query) ||
+          contract.vehicle?.model?.modelName?.toLowerCase().includes(query) ||
+          contract.vehicle?.plateNumber?.toLowerCase().includes(query) ||
+          contract.station?.name?.toLowerCase().includes(query)
       );
     }
 
-    // Apply sorting
     switch (sortBy) {
       case 'newest':
         result.sort((a, b) => {
@@ -136,22 +135,20 @@ const BookingHistoryPage = () => {
     }
 
     return result;
-  }, [bookings, searchQuery, sortBy]);
+  }, [contracts, searchQuery, sortBy]);
 
   const metrics = useMemo(() => {
-    if (!bookings.length) {
+    if (!contracts.length) {
       return { total: 0, completed: 0, upcoming: 0, spent: 0 };
     }
-    const total = bookings.length;
-    const completed = bookings.filter((booking) => booking.bookingStatus === 'COMPLETED').length;
-    const upcoming = bookings.filter(
-      (booking) => booking.bookingStatus === 'CONFIRMED' || booking.bookingStatus === 'PENDING'
-    ).length;
-    const spent = bookings
-      .filter((booking) => booking.bookingStatus === 'COMPLETED')
-      .reduce((sum, booking) => sum + (booking.totalPrice || 0), 0);
+    const total = contracts.length;
+    const completed = contracts.filter((c) => c.status === 'COMPLETED').length;
+    const upcoming = contracts.filter((c) => c.status === 'ACTIVE' || c.status === 'PENDING').length;
+    const spent = contracts
+      .filter((c) => c.status === 'COMPLETED')
+      .reduce((sum, c) => sum + Number(c.totalPrice || 0), 0);
     return { total, completed, upcoming, spent };
-  }, [bookings]);
+  }, [contracts]);
 
   const handleStatusFilterChange = (e) => {
     setStatusFilter(e.target.value);
@@ -192,21 +189,20 @@ const BookingHistoryPage = () => {
       <div className="booking-history">
         <section className="booking-history__hero">
           <div className="booking-history__copy">
-            <span className="booking-history__eyebrow">Lịch sử đặt xe</span>
-            <h1>Chuyến đi của bạn, luôn được lưu giữ</h1>
+            <span className="booking-history__eyebrow">Hợp đồng thuê xe</span>
+            <h1>Hợp đồng thuê xe của bạn</h1>
             <p>
-              Theo dõi trạng thái từng chuyến đi, xem lại chi phí và tải hóa đơn trong nháy mắt. EVR luôn đồng hành cùng
-              bạn trên mọi hành trình.
+              Theo dõi trực tiếp trạng thái hợp đồng, lịch nhận – trả xe và chi phí thanh toán. Cần đặt trạm sạc? Chuyển sang mục Đặt trạm sạc.
             </p>
           </div>
-          <Link to="/bookings/create" className="booking-history__cta">
-            + Đặt chuyến mới
+          <Link to="/contracts/create" className="booking-history__cta">
+            + Tạo hợp đồng thuê xe
           </Link>
         </section>
 
         <section className="booking-history__metrics">
           <article>
-            <span>Tổng booking</span>
+            <span>Tổng hợp đồng</span>
             <strong>{metrics.total}</strong>
           </article>
           <article>
@@ -214,7 +210,7 @@ const BookingHistoryPage = () => {
             <strong>{metrics.completed}</strong>
           </article>
           <article>
-            <span>Sắp diễn ra</span>
+            <span>Chờ / Đang thuê</span>
             <strong>{metrics.upcoming}</strong>
           </article>
           <article>
@@ -223,12 +219,12 @@ const BookingHistoryPage = () => {
           </article>
         </section>
 
-        {bookings.length > 0 && (
+        {contracts.length > 0 && (
           <section className="booking-history__filters">
             <div className="booking-history__search">
               <input
                 type="text"
-                placeholder="Tìm kiếm theo mã booking, xe, biển số..."
+                placeholder="Tìm kiếm theo mã hợp đồng, xe, biển số..."
                 value={searchQuery}
                 onChange={handleSearchChange}
                 className="form-control"
@@ -273,55 +269,55 @@ const BookingHistoryPage = () => {
           <div className="booking-history__loading">
             <LoadingSpinner />
           </div>
-        ) : filteredAndSortedBookings.length === 0 ? (
+        ) : filteredAndSortedContracts.length === 0 ? (
           <div className="booking-history__empty">
             <div className="booking-history__empty-icon">🚗</div>
             <h2>
               {searchQuery || statusFilter
-                ? 'Không tìm thấy booking phù hợp'
-                : 'Bạn chưa có chuyến đi nào'}
+                ? 'Không tìm thấy hợp đồng phù hợp'
+                : 'Bạn chưa có hợp đồng thuê xe nào'}
             </h2>
             <p>
               {searchQuery || statusFilter
                 ? 'Thử thay đổi bộ lọc hoặc từ khóa tìm kiếm.'
-                : 'Đặt chuyến đầu tiên để trải nghiệm xe điện cao cấp của EVR.'}
+                : 'Tạo hợp đồng đầu tiên để trải nghiệm xe điện cao cấp của EVR.'}
             </p>
             {!searchQuery && !statusFilter && (
-              <Link to="/bookings/create" className="btn btn-primary">
-                Đặt xe ngay
+              <Link to="/contracts/create" className="btn btn-primary">
+                Thuê xe ngay
               </Link>
             )}
           </div>
         ) : (
           <>
             <section className="booking-history__list">
-              {filteredAndSortedBookings.map((booking) => (
-                <article className="booking-history__card" key={booking.bookingId}>
+              {filteredAndSortedContracts.map((contract) => (
+                <article className="booking-history__card" key={contract.contractId}>
                   <header>
                     <div>
-                      <span className="booking-history__code">#{booking.bookingId}</span>
-                      <h2>{booking.vehicle?.model?.modelName || booking.vehicle?.model?.name || 'Mẫu xe EV'}</h2>
-                      <p>{booking.vehicle?.plateNumber ? `Biển số ${booking.vehicle.plateNumber}` : 'Biển số đang cập nhật'}</p>
+                      <span className="booking-history__code">HĐ #{contract.contractId}</span>
+                      <h2>{contract.vehicle?.model?.modelName || contract.vehicle?.model?.name || 'Mẫu xe EV'}</h2>
+                      <p>{contract.vehicle?.plateNumber ? `Biển số ${contract.vehicle.plateNumber}` : 'Biển số đang cập nhật'}</p>
                     </div>
-                    <span className={`booking-history__status booking-history__status--${STATUS_TONE[booking.bookingStatus] || 'neutral'}`}>
-                      {STATUS_LABEL[booking.bookingStatus] || booking.bookingStatus}
+                    <span className={`booking-history__status booking-history__status--${STATUS_TONE[contract.status] || 'neutral'}`}>
+                      {STATUS_LABEL[contract.status] || contract.status}
                     </span>
                   </header>
 
                   <div className="booking-history__meta">
                     <div>
                       <span>Nhận xe</span>
-                      <strong>{formatDate(booking.startTime)}</strong>
-                      <p>Tại {booking.station?.name || '—'}</p>
+                      <strong>{formatDate(contract.startTime)}</strong>
+                      <p>Tại {contract.station?.name || '—'}</p>
                     </div>
                     <div>
                       <span>Trả xe</span>
-                      <strong>{formatDate(booking.endTime)}</strong>
-                      <p>Thời gian: {calculateDuration(booking.startTime, booking.endTime)}</p>
+                      <strong>{formatDate(contract.endTime)}</strong>
+                      <p>Thời gian: {calculateDuration(contract.startTime, contract.endTime)}</p>
                     </div>
                     <div>
                       <span>Tổng chi phí</span>
-                      <strong>{booking.totalPrice ? `${booking.totalPrice.toLocaleString('vi-VN')} ₫` : 'Đang cập nhật'}</strong>
+                      <strong>{contract.totalPrice ? `${Number(contract.totalPrice).toLocaleString('vi-VN')} ₫` : 'Đang cập nhật'}</strong>
                       <p>Đã bao gồm thuế và phí tiêu chuẩn.</p>
                     </div>
                   </div>
@@ -329,15 +325,15 @@ const BookingHistoryPage = () => {
                   <footer>
                     <div className="booking-history__tags">
                       <span>Xe điện</span>
-                      {booking.vehicle?.model?.brand && <span>{booking.vehicle.model.brand}</span>}
-                      <span>{booking.bookingStatus === 'COMPLETED' ? 'Đã hoàn tất' : 'Đang xử lý'}</span>
+                      {contract.vehicle?.model?.brand && <span>{contract.vehicle.model.brand}</span>}
+                      <span>{contract.signedAt ? 'Đã ký điện tử' : 'Chờ ký tại trạm'}</span>
                     </div>
                     <div className="booking-history__actions">
-                      <Link to={`/bookings/${booking.bookingId}`} className="btn btn-outline-primary btn-sm">
+                      <Link to={`/contracts/${contract.contractId}`} className="btn btn-outline-primary btn-sm">
                         Xem chi tiết
                       </Link>
-                      {booking.bookingStatus === 'PENDING' && (
-                        <Link to={`/bookings/${booking.bookingId}/modify`} className="btn btn-outline-secondary btn-sm">
+                      {contract.status === 'PENDING' && (
+                        <Link to={`/contracts/${contract.contractId}/modify`} className="btn btn-outline-secondary btn-sm">
                           Chỉnh sửa
                         </Link>
                       )}
@@ -357,7 +353,7 @@ const BookingHistoryPage = () => {
                   ← Trước
                 </button>
                 <span className="booking-history__pagination-info">
-                  Trang {page + 1} / {totalPages} ({totalCount} booking)
+                  Trang {page + 1} / {totalPages} ({totalCount} hợp đồng)
                 </span>
                 <button
                   className="btn btn-outline-primary"

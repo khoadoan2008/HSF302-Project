@@ -168,8 +168,6 @@ const VehiclesManagementPage = () => {
                     <td>{vehicle.mileage != null ? `${vehicle.mileage} km` : '—'}</td>
                     <td>
                       <span
-                        className={`admin-vehicles__status admin-vehicles__status--${statusTone[vehicle.status] || 'neutral'
-                          }`}
                         className={`admin-vehicles__status admin-vehicles__status--${
                           statusTone[vehicle.status] || 'neutral'
                         }`}

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import StaffLayout from '@components/layout/StaffLayout/StaffLayout';
-import { bookingService } from '@services/booking.service';
+import { contractService } from '@services/contract.service';
 import { useAuth } from '@contexts/AuthContext';
 import LoadingSpinner from '@components/common/LoadingSpinner';
 import ErrorMessage from '@components/common/ErrorMessage';
@@ -27,7 +27,7 @@ const ReturnInspectionPage = () => {
   useEffect(() => {
     const fetchBooking = async () => {
       try {
-        const data = await bookingService.getBooking(id);
+        const data = await contractService.getContract(id);
         setBooking(data);
       } catch (err) {
         setError(err.response?.data?.message || 'Không thể tải thông tin booking.');
@@ -47,7 +47,7 @@ const ReturnInspectionPage = () => {
   };
 
   const handleFileChange = (event) => {
-    const files = Array.from(event.target.files || []);
+    const files = Array.from(event.target.files || []).slice(0, 5);
     setPhotos(files);
   };
 
@@ -58,10 +58,16 @@ const ReturnInspectionPage = () => {
     setSubmitting(true);
 
     try {
-      await bookingService.returnInspection(id, user.userId);
-      setSuccess('Đã ghi nhận biên bản kiểm tra trả xe.');
+      await contractService.returnInspection(
+        id,
+        user.userId,
+        formData.batteryLevel,
+        formData.damageDescription,
+        photos
+      );
+      setSuccess('Đã lưu biên bản kiểm tra trả xe (Post-Rental) và cập nhật mức pin thành công.');
       setTimeout(() => {
-        navigate('/staff/bookings/return');
+        navigate('/staff/contracts/return');
       }, 1400);
     } catch (err) {
       setError(err.response?.data?.message || 'Không thể gửi biên bản kiểm tra.');
@@ -76,7 +82,7 @@ const ReturnInspectionPage = () => {
         <section className="staff-inspection__hero">
           <div>
             <span>Biên bản trả xe</span>
-            <h1>Booking #{id}</h1>
+            <h1>Hợp đồng #{id}</h1>
             <p>Ghi nhận trạng thái xe sau chuyến đi, cập nhật mức pin và chụp ảnh tình trạng thực tế.</p>
           </div>
         </section>
@@ -163,8 +169,15 @@ const ReturnInspectionPage = () => {
                   </div>
                   <div className="staff-inspection__field staff-inspection__field--full">
                     <label htmlFor="photos">Ảnh kiểm tra</label>
-                    <input id="photos" name="photos" type="file" accept="image/*" multiple onChange={handleFileChange} />
-                    <small>Chụp rõ 4 góc xe, nội thất và các điểm bất thường (nếu có).</small>
+                    <input
+                      id="photos"
+                      name="photos"
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      onChange={handleFileChange}
+                    />
+                    <small>Chụp rõ 4 góc xe, nội thất và các điểm bất thường (tối đa 5 ảnh).</small>
                   </div>
                 </div>
 
@@ -172,7 +185,7 @@ const ReturnInspectionPage = () => {
                   <button type="submit" className="btn btn-primary" disabled={submitting}>
                     {submitting ? <LoadingSpinner size="sm" /> : 'Gửi biên bản'}
                   </button>
-                  <button type="button" className="btn btn-outline-light" onClick={() => navigate(-1)}>
+                  <button type="button" className="btn btn-outline-secondary" onClick={() => navigate(-1)}>
                     Hủy
                   </button>
                 </div>

@@ -30,7 +30,7 @@ const RevenueReportPage = () => {
       try {
         const data = await stationService.getStations();
         setStations(Array.isArray(data) ? data : []);
-      } catch (err) {
+      } catch {
         setError('Không thể tải danh sách trạm.');
       } finally {
         setInitialLoading(false);
@@ -121,20 +121,26 @@ const RevenueReportPage = () => {
       {
         title: 'Tổng doanh thu',
         value: formatCurrency(report.totalRevenue),
-        detail: 'Khoảng thời gian đã chọn',
+        detail: 'Hợp đồng thuê xe + Booking trạm sạc',
         variant: 'primary',
       },
       {
-        title: 'Số booking',
-        value: report.totalBookings || 0,
-        detail: 'Đơn hàng đã hoàn thành',
+        title: 'Doanh thu Hợp đồng xe',
+        value: formatCurrency(report.rentalRevenue ?? report.totalRevenue),
+        detail: `${report.totalContracts ?? report.totalBookings ?? 0} hợp đồng hoàn tất`,
         variant: 'teal',
+      },
+      {
+        title: 'Doanh thu Booking sạc',
+        value: formatCurrency(report.chargingRevenue ?? 0),
+        detail: `${report.totalChargingBookings ?? 0} phiên sạc hoàn tất`,
+        variant: 'purple',
       },
       {
         title: 'Doanh thu trung bình',
         value: formatCurrency(report.averageRevenue),
-        detail: 'Trên mỗi booking',
-        variant: 'purple',
+        detail: 'Trên mỗi giao dịch hoàn tất',
+        variant: 'primary',
       },
     ];
   }, [report]);
@@ -247,7 +253,7 @@ const RevenueReportPage = () => {
                       <tr>
                         <th>Trạm</th>
                         <th>Doanh thu</th>
-                        <th>Booking</th>
+                        <th>Giao dịch</th>
                         <th>Doanh thu trung bình</th>
                       </tr>
                     </thead>

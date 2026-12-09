@@ -9,27 +9,25 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 public interface StationStaffService {
+    List<Vehicle> getVehiclesByStatus(Integer staffId, String status);
 
-    public List<Vehicle> getVehiclesByStatus(Integer staffId, String status);
+    VehicleConditionReport createHandoverReport(Integer staffId, Integer contractId, Integer vehicleId,
+                                                BigDecimal battery, String damageDescription, MultipartFile[] photos,
+                                                String reportType) throws IOException;
 
-    public VehicleConditionReport createHandoverReport(Integer staffId, Integer contractId, Integer vehicleId,
-                                                       BigDecimal battery, String damageDescription, MultipartFile[] photos,
-                                                       String reportType) throws IOException;
+    List<VehicleConditionReport> getHandoverReportsByContract(Integer contractId);
 
-    public List<VehicleConditionReport> getHandoverReportsByContract(Integer contractId);
+    Contract signContract(Integer staffId, Integer contractId, String renterSignature, String staffSignature);
 
-    public Contract signContract(Integer staffId, Integer bookingId, String renterSignature, String staffSignature);
+    User verifyCustomer(Integer staffId, Integer userId);
 
-    public User verifyCustomer(Integer staffId, Integer userId);
+    Vehicle updateVehicleStatus(Integer staffId, Integer vehicleId, BigDecimal batteryLevel, BigDecimal mileage, String status);
 
+    Feedback reportVehicleIssue(Integer staffId, Integer vehicleId, String issueDescription);
 
-    public Vehicle updateVehicleStatus(Integer staffId, Integer vehicleId, BigDecimal batteryLevel, BigDecimal mileage, String status);
+    Maintenance createMaintenance(Integer staffId, Integer vehicleId, String issue, LocalDateTime scheduledAt);
 
-    public Complaint reportVehicleIssue(Integer staffId, Integer vehicleId, String issueDescription);
+    Maintenance updateMaintenance(Integer staffId, Integer maintenanceId, String status, String remarks);
 
-    public Maintenance createMaintenance(Integer staffId, Integer vehicleId, String issue, LocalDateTime scheduledAt);
-
-    public Maintenance updateMaintenance(Integer staffId, Integer maintenanceId, String status, String remarks);
-
-    public List<Maintenance> listMaintenance(Integer staffId, String status);
+    List<Maintenance> listMaintenance(Integer staffId, String status);
 }

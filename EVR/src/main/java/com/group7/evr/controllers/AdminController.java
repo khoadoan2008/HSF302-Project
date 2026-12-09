@@ -2,6 +2,8 @@ package com.group7.evr.controllers;
 
 import com.group7.evr.entity.*;
 import com.group7.evr.enums.ComplaintStatus;
+import com.group7.evr.enums.PaymentType;
+import com.group7.evr.repository.PaymentRepository;
 import com.group7.evr.service.AdminService;
 import com.group7.evr.service.ComplaintService;
 import com.group7.evr.service.UserService;
@@ -20,14 +22,19 @@ public class AdminController {
     private final AdminService adminService;
     private final ComplaintService complaintService;
     private final UserService userService;
+    private final PaymentRepository paymentRepository;
+
+    @GetMapping("/payments")
+    public ResponseEntity<List<Payment>> getPayments(@RequestParam(required = false) String paymentType) {
+        if (paymentType != null && !paymentType.isBlank()) {
+            return ResponseEntity.ok(paymentRepository.findByPaymentType(PaymentType.fromString(paymentType)));
+        }
+        return ResponseEntity.ok(paymentRepository.findAll());
+    }
 
     // Fleet monitoring
     @GetMapping("/fleet/summary")
     public ResponseEntity<Map<String, Object>> getFleetSummary(@RequestParam(required = false) Integer stationId) {
-        if (stationId == null) {
-            // Return overall fleet summary
-            return ResponseEntity.ok(adminService.getFleetSummary(1)); // Mock for overall
-        }
         return ResponseEntity.ok(adminService.getFleetSummary(stationId));
     }
 
@@ -39,6 +46,20 @@ public class AdminController {
         return ResponseEntity.ok(adminService.dispatchVehicle(fromStationId, toStationId, vehicleId));
     }
 
+    @GetMapping("/customers")
+    public ResponseEntity<List<Map<String, Object>>> getCustomers() {
+        return ResponseEntity.ok(adminService.getCustomers());
+    }
+
+    @PostMapping("/customers/{id}/flag")
+    public ResponseEntity<CustomerRiskFlag> flagCustomer(
+            @PathVariable Integer id,
+            @RequestParam(required = false) Integer adminId,
+            @RequestParam String reason,
+            @RequestParam Integer riskScore) {
+        return ResponseEntity.ok(adminService.flagCustomer(id, adminId, reason, riskScore));
+    }
+
     @PutMapping("/customers/{id}/status")
     public ResponseEntity<User> updateCustomerStatus(
             @PathVariable Integer id,
@@ -48,7 +69,7 @@ public class AdminController {
     }
 
     @GetMapping("/complaints")
-    public ResponseEntity<List<Complaint>> getComplaints(@RequestParam(required = false) String status) {
+    public ResponseEntity<List<Feedback>> getComplaints(@RequestParam(required = false) String status) {
         if (status == null) {
             return ResponseEntity.ok(adminService.getComplaintsByStatus("Pending"));
         }
@@ -56,12 +77,12 @@ public class AdminController {
     }
 
     @GetMapping("/complaints/{id}")
-    public ResponseEntity<Complaint> getComplaintById(@PathVariable Integer id) {
+    public ResponseEntity<Feedback> getComplaintById(@PathVariable Integer id) {
         return ResponseEntity.ok(complaintService.getComplaintById(id));
     }
 
     @PutMapping("/complaints/{id}/respond")
-    public ResponseEntity<Complaint> respondToComplaint(
+    public ResponseEntity<Feedback> respondToComplaint(
             @PathVariable Integer id,
             @RequestParam Integer adminId,
             @RequestParam String response,
@@ -74,10 +95,36 @@ public class AdminController {
     // Staff management
     @GetMapping("/staff")
     public ResponseEntity<List<User>> getStaff(@RequestParam(required = false) Integer stationId) {
-        if (stationId == null) {
-            return ResponseEntity.ok(adminService.getStaffByStation(1)); // Mock for all
-        }
         return ResponseEntity.ok(adminService.getStaffByStation(stationId));
+    }
+
+    @GetMapping("/staff/{id}/performance")
+    public ResponseEntity<Map<String, Object>> getStaffPerformance(@PathVariable Integer id) {
+        return ResponseEntity.ok(adminService.getStaffPerformance(id));
+    }
+
+    @PostMapping("/staff/schedule")
+    public ResponseEntity<StaffSchedule> createStaffSchedule(
+            @RequestParam Integer staffId,
+            @RequestParam Integer stationId,
+            @RequestParam String shiftStart,
+            @RequestParam String shiftEnd,
+            @RequestParam String shiftType) {
+        LocalDateTime start = parseFlexibleDateTime(shiftStart);
+        LocalDateTime end = parseFlexibleDateTime(shiftEnd);
+        return ResponseEntity.ok(adminService.createStaffSchedule(staffId, stationId, start, end, shiftType));
+    }
+
+    private LocalDateTime parseFlexibleDateTime(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException("Thời gian không được để trống");
+        }
+        String trimmed = raw.trim();
+        try {
+            return LocalDateTime.parse(trimmed, java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm"));
+        } catch (Exception ignored) {
+            return LocalDateTime.parse(trimmed);
+        }
     }
 
     // Reports and analytics
@@ -173,27 +220,16 @@ public class AdminController {
 
     @GetMapping("/reports/utilization")
     public ResponseEntity<Map<String, Object>> getUtilizationReport(@RequestParam(required = false) Integer stationId) {
-        if (stationId == null) {
-            stationId = 1; // Default station
-        }
         return ResponseEntity.ok(adminService.getUtilizationReport(stationId));
     }
 
     @GetMapping("/reports/peaks")
     public ResponseEntity<Map<String, Object>> getPeakHoursAnalysis(@RequestParam(required = false) Integer stationId) {
-        if (stationId == null) {
-            stationId = 1; // Default station
-        }
         return ResponseEntity.ok(adminService.getPeakHoursAnalysis(stationId));
     }
 
-    // AI demand forecasting (placeholder)
     @GetMapping("/reports/forecast")
     public ResponseEntity<Map<String, Object>> getDemandForecast(@RequestParam(required = false) Integer stationId) {
-        Map<String, Object> forecast = new java.util.HashMap<>();
-        forecast.put("predictedDemand", 85); // Mock AI prediction
-        forecast.put("confidence", 0.78);
-        forecast.put("recommendedActions", List.of("Increase fleet by 2 vehicles", "Schedule additional staff"));
-        return ResponseEntity.ok(forecast);
+        return ResponseEntity.ok(adminService.getDemandForecast(stationId));
     }
 }

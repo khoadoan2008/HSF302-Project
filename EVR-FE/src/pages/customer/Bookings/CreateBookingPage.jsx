@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@contexts/AuthContext';
-import { bookingService } from '@services/booking.service';
+import { contractService } from '@services/contract.service';
 import { vehicleService } from '@services/vehicle.service';
 import { stationService } from '@services/station.service';
 import CustomerLayout from '@components/layout/CustomerLayout/CustomerLayout';
@@ -84,13 +84,13 @@ const fallbackModelImage = (vehicle) => {
   const normalized = modelCode.toLowerCase().replace(/\s+/g, '');
 
   if (normalized.includes('urban') || normalized.includes('compact')) {
-    return '/images/models/urban-compact.svg';
+    return '/images/vehicles/urban-compact.svg';
   }
   if (normalized.includes('executive') || normalized.includes('sedan')) {
-    return '/images/models/executive-sedan.svg';
+    return '/images/vehicles/executive-sedan.svg';
   }
   if (normalized.includes('adventure') || normalized.includes('suv')) {
-    return '/images/models/adventure-suv.svg';
+    return '/images/vehicles/adventure-suv.svg';
   }
 
   return '/images/models/default-vehicle.svg';
@@ -99,11 +99,11 @@ const fallbackModelImage = (vehicle) => {
 const getModelImage = (vehicle) =>
   normalizeModelImage(vehicle?.model?.imageUrl) || fallbackModelImage(vehicle);
 
-const BOOKING_STEPS = [
+const CONTRACT_STEPS = [
   { title: 'Chọn trạm', description: 'Điểm nhận/trả xe thuận tiện nhất cho bạn.' },
   { title: 'Chọn xe', description: 'Lựa chọn mẫu xe phù hợp nhu cầu di chuyển.' },
-  { title: 'Thiết lập thời gian', description: 'Đặt khung giờ nhận – trả khoa học.' },
-  { title: 'Xác nhận', description: 'Kiểm tra thông tin và hoàn tất đặt xe.' },
+  { title: 'Thiết lập thời gian', description: 'Chọn khung giờ nhận – trả khoa học.' },
+  { title: 'Tạo hợp đồng', description: 'Kiểm tra thông tin và khởi tạo hợp đồng thuê xe.' },
 ];
 
 const CreateBookingPage = () => {
@@ -139,7 +139,7 @@ const CreateBookingPage = () => {
       try {
         const stationsData = await stationService.getStations();
         setStations(Array.isArray(stationsData) ? stationsData : []);
-      } catch (err) {
+      } catch {
         setError('Không thể tải danh sách trạm.');
       } finally {
         setInitialLoading(false);
@@ -207,7 +207,7 @@ const CreateBookingPage = () => {
       return;
     }
     let mounted = true;
-    bookingService
+    contractService
       .getVehicleBookedSlots(Number(formData.vehicleId))
       .then((slots) => {
         if (mounted) {
@@ -290,22 +290,24 @@ const CreateBookingPage = () => {
     setLoading(true);
 
     try {
-      const bookingPayload = {
+      const contractPayload = {
         vehicle: { vehicleId: Number(formData.vehicleId) },
         station: { stationId: Number(formData.stationId) },
         startTime: formData.startTime,
         endTime: formData.endTime,
         totalPrice: rentalSummary.total,
-        bookingStatus: 'PENDING',
+        status: 'PENDING',
       };
 
-      await bookingService.createBooking(bookingPayload, user.userId);
-      setSuccess('Đặt xe thành công! Chúng tôi sẽ gửi xác nhận tới email của bạn.');
+      const created = await contractService.createContract(contractPayload, user.userId);
+      setSuccess(
+        `Tạo hợp đồng thuê xe #${created?.contractId || ''} thành công! Hợp đồng đã được chuyển thẳng tới nhân viên trạm để xác nhận & bàn giao xe.`
+      );
       setTimeout(() => {
-        navigate('/bookings/history');
+        navigate('/contracts/history');
       }, 1500);
     } catch (err) {
-      setError(err.response?.data?.message || 'Không thể tạo booking. Vui lòng thử lại.');
+      setError(err.response?.data?.message || 'Không thể tạo hợp đồng thuê xe. Vui lòng thử lại.');
     } finally {
       setLoading(false);
     }
@@ -323,10 +325,10 @@ const CreateBookingPage = () => {
             <section className="booking-create__main">
               <form className="booking-create__form" onSubmit={handleSubmit}>
                 <div className="booking-create__form-header">
-                  <span>Thông tin đặt xe</span>
+                  <span>Hợp đồng thuê xe trực tiếp</span>
                   <div>
-                    <h2>Điền chi tiết chuyến đi</h2>
-                    <p>Chúng tôi sử dụng thông tin này để chuẩn bị xe sẵn sàng và đảm bảo trải nghiệm nhận xe liền mạch.</p>
+                    <h2>Khởi tạo hợp đồng thuê xe</h2>
+                    <p>Chọn trạm, xe và thời gian để tạo thẳng hợp đồng thuê xe (không cần bước booking trung gian).</p>
                   </div>
                 </div>
                 <ErrorMessage message={error} onDismiss={() => setError(null)} />
@@ -445,7 +447,7 @@ const CreateBookingPage = () => {
                     className="btn btn-primary"
                     disabled={loading || Boolean(conflictingSlot)}
                   >
-                    {loading ? <LoadingSpinner size="sm" /> : 'Đặt xe ngay'}
+                    {loading ? <LoadingSpinner size="sm" /> : 'Tạo hợp đồng thuê xe'}
                   </button>
                   <button type="button" className="btn btn-link" onClick={() => navigate(-1)}>
                     Trở lại
@@ -518,15 +520,15 @@ const CreateBookingPage = () => {
                       </div>
                       <small>Giá thuê mẫu xe: {dailyRate.toLocaleString('vi-VN')} ₫/ngày.</small>
                       <div className="booking-create__booked-slots" style={{ marginTop: '12px' }}>
-                        <strong>Lịch đã đặt của xe này:</strong>
+                        <strong>Lịch hợp đồng hiện có của xe này:</strong>
                         {bookedSlots.length === 0 ? (
                           <p style={{ margin: '4px 0 0', fontSize: '0.875rem', opacity: 0.8 }}>
-                            Chưa có lịch đặt trùng trong thời gian tới.
+                            Chưa có hợp đồng trùng lịch trong thời gian tới.
                           </p>
                         ) : (
                           <ul style={{ margin: '6px 0 0', paddingLeft: '18px', fontSize: '0.875rem' }}>
                             {bookedSlots.map((slot) => (
-                              <li key={slot.bookingId}>
+                              <li key={slot.contractId}>
                                 {formatDisplayDateTime(slot.startTime)} – {formatDisplayDateTime(slot.endTime)}
                               </li>
                             ))}

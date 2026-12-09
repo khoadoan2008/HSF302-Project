@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import CustomerLayout from '@components/layout/CustomerLayout/CustomerLayout';
 import { useAuth } from '@contexts/AuthContext';
-import { bookingService } from '@services/booking.service';
+import { contractService } from '@services/contract.service';
 import LoadingSpinner from '@components/common/LoadingSpinner';
 import ErrorMessage from '@components/common/ErrorMessage';
 
@@ -21,7 +21,7 @@ const UserAnalyticsPage = () => {
       }
 
       try {
-        const data = await bookingService.getUserAnalytics(user.userId);
+        const data = await contractService.getUserAnalytics(user.userId);
         setAnalytics(data || null);
       } catch (err) {
         setError(err.response?.data?.message || 'Không thể tải dữ liệu analytics.');
@@ -59,20 +59,20 @@ const UserAnalyticsPage = () => {
           <>
             <section className="customer-analytics__metrics">
               <article>
-                <span>Tổng booking</span>
-                <strong>{analytics.totalBookings || 0}</strong>
+                <span>Tổng hợp đồng xe</span>
+                <strong>{analytics.totalContracts ?? analytics.totalBookings ?? 0}</strong>
               </article>
               <article>
                 <span>Tổng chi phí</span>
-                <strong>{(analytics.totalSpent || 0).toLocaleString('vi-VN')} ₫</strong>
+                <strong>{(analytics.totalCost ?? analytics.totalSpent ?? 0).toLocaleString('vi-VN')} ₫</strong>
               </article>
               <article>
-                <span>Trung bình/booking</span>
-                <strong>{(analytics.averageBooking || 0).toLocaleString('vi-VN')} ₫</strong>
+                <span>Chi phí thuê xe</span>
+                <strong>{(analytics.rentalCost || 0).toLocaleString('vi-VN')} ₫</strong>
               </article>
               <article>
-                <span>Đã hoàn tất</span>
-                <strong>{analytics.completedBookings || 0}</strong>
+                <span>Booking trạm sạc</span>
+                <strong>{analytics.totalChargingBookings || 0}</strong>
               </article>
             </section>
 

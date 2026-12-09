@@ -26,7 +26,7 @@ export const vehicleService = {
     const response = await apiClient.get(ENDPOINTS.GET_VEHICLES, { params });
         
     // If pagination response
-    if (response && typeof response === 'object' && 'vehicles' in response) {
+    if (Array.isArray(response?.vehicles)) {
       return response;
     }
     

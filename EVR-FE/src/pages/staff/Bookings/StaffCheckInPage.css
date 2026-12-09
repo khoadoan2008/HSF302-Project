@@ -5,22 +5,22 @@
 }
 
 .staff-checkin__hero {
-  background: linear-gradient(135deg, rgba(10, 37, 64, 0.92), rgba(14, 44, 78, 0.92));
+  background: var(--evr-hero);
   border-radius: 24px;
   padding: 2.4rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 24px 44px rgba(4, 10, 22, 0.45);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 24px 44px rgba(10, 37, 64, 0.12);
 }
 
 .staff-checkin__hero span {
   display: inline-block;
   padding: 0.4rem 1rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  background: var(--evr-surface);
   letter-spacing: 0.14em;
   text-transform: uppercase;
   font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.8);
+  color: var(--evr-muted);
 }
 
 .staff-checkin__hero h1 {
@@ -30,7 +30,7 @@
 
 .staff-checkin__hero p {
   margin: 0;
-  color: rgba(240, 244, 255, 0.75);
+  color: var(--evr-muted);
   max-width: 520px;
 }
 
@@ -39,17 +39,17 @@
   align-items: center;
   justify-content: center;
   min-height: 200px;
-  background: rgba(255, 255, 255, 0.06);
+  background: var(--evr-surface);
   border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--evr-border);
 }
 
 .staff-checkin__empty {
   text-align: center;
   border-radius: 24px;
   padding: 2.4rem;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px dashed rgba(255, 255, 255, 0.2);
+  background: var(--evr-surface);
+  border: 1px dashed var(--evr-border);
 }
 
 .staff-checkin__details {
@@ -61,9 +61,9 @@
 .staff-checkin__details article {
   border-radius: 24px;
   padding: 2rem;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 24px 44px rgba(4, 10, 22, 0.35);
+  background: var(--evr-surface);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 24px 44px rgba(10, 37, 64, 0.12);
   display: grid;
   gap: 1rem;
 }
@@ -83,7 +83,7 @@
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  color: rgba(255, 255, 255, 0.65);
+  color: var(--evr-muted);
 }
 
 .staff-checkin__details dd {
@@ -112,13 +112,13 @@
 }
 
 .staff-checkin__modal {
-  background: rgba(10, 37, 64, 0.98);
+  background: var(--evr-surface);
   border-radius: 24px;
   padding: 2.4rem;
   max-width: 500px;
   width: 100%;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 24px 44px rgba(4, 10, 22, 0.45);
+  border: 1px solid var(--evr-border);
+  box-shadow: 0 24px 44px rgba(10, 37, 64, 0.12);
 }
 
 .staff-checkin__modal h3 {
@@ -128,16 +128,16 @@
 
 .staff-checkin__modal p {
   margin: 0 0 1.5rem 0;
-  color: rgba(240, 244, 255, 0.75);
+  color: var(--evr-muted);
 }
 
 .staff-checkin__reason-input {
   width: 100%;
   padding: 1rem;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  border: 1px solid var(--evr-input-border);
+  background: var(--evr-surface);
+  color: var(--evr-text);
   font-family: inherit;
   font-size: 0.95rem;
   resize: vertical;
@@ -146,12 +146,12 @@
 
 .staff-checkin__reason-input:focus {
   outline: none;
-  border-color: rgba(255, 255, 255, 0.4);
-  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--evr-input-border);
+  background: var(--evr-blue-tint);
 }
 
 .staff-checkin__reason-input::placeholder {
-  color: rgba(255, 255, 255, 0.5);
+  color: var(--evr-muted);
 }
 
 .staff-checkin__modal-actions {
@@ -160,9 +160,9 @@
   justify-content: flex-end;
 }
 
-.btn-danger {
+.staff-checkin .btn-danger {
   background: #dc3545;
-  color: #fff;
+  color: var(--evr-on-primary);
   border: none;
   padding: 0.75rem 1.5rem;
   border-radius: 8px;
@@ -171,11 +171,11 @@
   transition: background 0.2s;
 }
 
-.btn-danger:hover:not(:disabled) {
+.staff-checkin .btn-danger:hover:not(:disabled) {
   background: #c82333;
 }
 
-.btn-danger:disabled {
+.staff-checkin .btn-danger:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }

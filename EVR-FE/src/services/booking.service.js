@@ -1,8 +1,47 @@
 import apiClient from './api/axios';
 import { ENDPOINTS } from './api/endpoints';
 
+/**
+ * Charging Station Booking & Charging Port Service.
+ * Vehicle rentals use contractService; bookingService is dedicated exclusively to charging stations.
+ */
 export const bookingService = {
-  createBooking: async (bookingData, userId) => {
+  // Charging Ports
+  getAllPorts: async (stationId = null, status = null) => {
+    const params = {};
+    if (stationId) params.stationId = stationId;
+    if (status) params.status = status;
+    return apiClient.get(ENDPOINTS.GET_CHARGING_PORTS, { params });
+  },
+
+  getStationPorts: async (stationId, filters = {}) => {
+    return apiClient.get(ENDPOINTS.GET_STATION_CHARGING_PORTS(stationId), { params: filters });
+  },
+
+  getPort: async (portId) => {
+    return apiClient.get(ENDPOINTS.GET_CHARGING_PORT(portId));
+  },
+
+  getPortBookedSlots: async (portId) => {
+    return apiClient.get(ENDPOINTS.GET_PORT_BOOKED_SLOTS(portId));
+  },
+
+  createPort: async (portData, stationId = null) => {
+    return apiClient.post(ENDPOINTS.CREATE_CHARGING_PORT, portData, {
+      params: stationId ? { stationId } : {},
+    });
+  },
+
+  updatePort: async (portId, updates) => {
+    return apiClient.put(ENDPOINTS.UPDATE_CHARGING_PORT(portId), updates);
+  },
+
+  deletePort: async (portId) => {
+    return apiClient.delete(ENDPOINTS.DELETE_CHARGING_PORT(portId));
+  },
+
+  // Charging Bookings
+  createChargingBooking: async (bookingData, userId) => {
     return apiClient.post(ENDPOINTS.CREATE_BOOKING, bookingData, {
       params: { userId },
     });
@@ -10,18 +49,6 @@ export const bookingService = {
 
   getBooking: async (id) => {
     return apiClient.get(ENDPOINTS.GET_BOOKING(id));
-  },
-
-  checkIn: async (id, userId, staff) => {
-    return apiClient.put(ENDPOINTS.CHECKIN_BOOKING(id), staff, {
-      params: { userId },
-    });
-  },
-
-  returnVehicle: async (id, userId, staff) => {
-    return apiClient.put(ENDPOINTS.RETURN_BOOKING(id), staff, {
-      params: { userId },
-    });
   },
 
   getUserBookings: async (userId) => {
@@ -38,72 +65,50 @@ export const bookingService = {
     return apiClient.get(ENDPOINTS.GET_USER_BOOKINGS_ADVANCED(userId), { params });
   },
 
-  modifyBooking: async (id, updates, userId) => {
-    return apiClient.put(ENDPOINTS.MODIFY_BOOKING(id), updates, {
-      params: { userId },
-    });
-  },
-
   cancelBooking: async (id, userId) => {
     return apiClient.delete(ENDPOINTS.CANCEL_BOOKING(id), {
       params: { userId },
     });
   },
 
-  denyBooking: async (id, staffId, reason = null) => {
-    return apiClient.put(ENDPOINTS.DENY_BOOKING(id), reason ? { reason } : null, {
+  // Staff Charging Operations
+  getStaffChargingQueue: async (staffId, status = null) => {
+    const params = { staffId };
+    if (status) params.status = status;
+    return apiClient.get(ENDPOINTS.STAFF_CHARGING_QUEUE, { params });
+  },
+
+  startCharging: async (id, staffId, startBattery = null) => {
+    return apiClient.put(
+      ENDPOINTS.START_CHARGING_BOOKING(id),
+      startBattery !== null && startBattery !== '' ? { startBattery: Number(startBattery) } : {},
+      { params: { staffId } }
+    );
+  },
+
+  completeCharging: async (id, staffId, payload) => {
+    return apiClient.put(ENDPOINTS.COMPLETE_CHARGING_BOOKING(id), payload, {
       params: { staffId },
     });
   },
 
-  settleBooking: async (id, userId) => {
-    return apiClient.post(ENDPOINTS.SETTLE_BOOKING(id), null, {
-      params: { userId },
-    });
-  },
-
-  getUserAnalytics: async (userId) => {
-    return apiClient.get(ENDPOINTS.GET_USER_ANALYTICS, {
-      params: { userId },
-    });
-  },
-
-  getAdvancedAnalytics: async (userId) => {
-    return apiClient.get(ENDPOINTS.GET_ADVANCED_ANALYTICS, {
-      params: { userId },
-    });
-  },
-
-  returnInspection: async (id, userId) => {
-    return apiClient.post(ENDPOINTS.RETURN_INSPECTION(id), null, {
-      params: { userId },
-    });
-  },
-
-  getStaffCheckInQueue: async (staffId) => {
-    return apiClient.get(ENDPOINTS.STAFF_CHECKIN_QUEUE, {
+  markNoShow: async (id, staffId) => {
+    return apiClient.put(ENDPOINTS.NO_SHOW_CHARGING_BOOKING(id), null, {
       params: { staffId },
     });
   },
 
-  getStaffReturnQueue: async (staffId) => {
-    return apiClient.get(ENDPOINTS.STAFF_RETURN_QUEUE, {
-      params: { staffId },
-    });
+  // Admin Reports & Unified Payments
+  getChargingReport: async (stationId = null, from = null, to = null) => {
+    const params = {};
+    if (stationId) params.stationId = stationId;
+    if (from) params.from = from;
+    if (to) params.to = to;
+    return apiClient.get(ENDPOINTS.GET_CHARGING_REPORT, { params });
   },
 
-  getStaffContracts: async (staffId) => {
-    return apiClient.get(ENDPOINTS.STAFF_CONTRACTS, {
-      params: { staffId },
-    });
-  },
-
-  getContractByBookingId: async (bookingId) => {
-    return apiClient.get(ENDPOINTS.STAFF_CONTRACT_BY_BOOKING(bookingId));
-  },
-
-  getVehicleBookedSlots: async (vehicleId) => {
-    return apiClient.get(ENDPOINTS.GET_VEHICLE_BOOKED_SLOTS(vehicleId));
+  getAdminPayments: async (paymentType = null) => {
+    const params = paymentType ? { paymentType } : {};
+    return apiClient.get(ENDPOINTS.GET_ADMIN_PAYMENTS, { params });
   },
 };
-

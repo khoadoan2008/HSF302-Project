@@ -82,15 +82,18 @@ const Header = () => {
         return [
           { path: '/', label: 'Trang chủ' },
           { path: '/staff/dashboard', label: 'Dashboard' },
-          { path: '/staff/bookings/check-in', label: 'Check-in' },
-          { path: '/staff/bookings/return', label: 'Trả xe' },
+          { path: '/staff/contracts/check-in', label: 'Giao xe' },
+          { path: '/staff/contracts/return', label: 'Trả xe' },
+          { path: '/staff/bookings', label: 'Trạm sạc' },
           { path: '/staff/maintenance', label: 'Bảo trì' },
         ];
       case USER_ROLES.CUSTOMER.toUpperCase():
         return [
           { path: '/', label: 'Trang chủ' },
-          { path: '/bookings/create', label: 'Đặt xe' },
-          { path: '/bookings/history', label: 'Đặt xe của tôi' },
+          { path: '/contracts/create', label: 'Thuê xe' },
+          { path: '/contracts/history', label: 'Hợp đồng' },
+          { path: '/bookings/create', label: 'Đặt trạm sạc' },
+          { path: '/bookings/history', label: 'Lịch sạc' },
           { path: '/stations', label: 'Trạm' },
           { path: '/vehicles/search', label: 'Tìm xe' },
         ];

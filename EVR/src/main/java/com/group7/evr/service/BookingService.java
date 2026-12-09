@@ -1,43 +1,28 @@
 package com.group7.evr.service;
 
 import com.group7.evr.entity.Booking;
-import com.group7.evr.entity.Contract;
 import com.group7.evr.entity.User;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Service for Charging Station Bookings (Booking is dedicated to charging ports).
+ */
 public interface BookingService {
-    Booking createBooking(Booking booking, User user);
-
+    Booking createChargingBooking(Integer userId, Integer stationId, Integer portId, Integer vehicleId,
+                                  String vehiclePlate, LocalDateTime startTime, LocalDateTime endTime, String notes);
     Booking getBookingById(Integer bookingId);
-
+    Map<String, Object> getBookingWithPayments(Integer bookingId);
+    List<Booking> getUserBookings(Integer userId);
     Map<String, Object> getUserBookingsWithFilters(Integer userId, String status, String fromDate, String toDate, int page, int size);
-        
-    Booking checkIn(Integer bookingId, User user, User staff);
-
-    Booking returnVehicle(Integer bookingId, User user, User staff, Double batteryLevel);
-
-    List<Booking> getUserHistory(Integer userId);
-
-    List<Booking> getCheckInQueue(Integer staffId);
-
-    List<Booking> getReturnQueue(Integer staffId);
-
-    List<Booking> getStaffContracts(Integer staffId);
-
-    Map<String, Object> getUserAnalytics(Integer userId);
-
-    Map<String, Object> getAdvancedUserAnalytics(Integer userId);
-
-    Booking modifyBooking(Integer bookingId, Booking updates, User actor);
-
     Booking cancelBooking(Integer bookingId, User actor);
-
-    Booking denyBooking(Integer bookingId, User staff, String reason);
-
-    Map<String, Object> settleBooking(Integer bookingId, User actor);
-    Map<String, Object> getStaffContractsWithDetails(Integer staffId);
-
-    List<Map<String, Object>> getVehicleBookedSlots(Integer vehicleId);
+    List<Booking> getStaffChargingQueue(Integer staffId, String status);
+    Booking startChargingSession(Integer bookingId, Integer staffId, BigDecimal startBattery);
+    Map<String, Object> completeChargingSession(Integer bookingId, Integer staffId, BigDecimal endBattery,
+                                                BigDecimal energyConsumedKwh, String paymentMethod);
+    Booking markNoShow(Integer bookingId, Integer staffId);
+    Map<String, Object> getChargingRevenueReport(Integer stationId, LocalDateTime from, LocalDateTime to);
 }
